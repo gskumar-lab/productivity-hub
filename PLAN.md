@@ -350,21 +350,21 @@ By default `prodhub` points to `~/.productivity-suite` (or any folder the user p
 - [x] Verify & Commit: `bin/build`, `bin/test`, `git diff --check` pass -> commit Phase 1.
 
 ### Phase 2 — Routine Engine & Timers Engine
-- [ ] Implement `RoutineModel`:
+- [x] Implement `RoutineModel`:
   - `checkRollover()` (`last_run.txt`, `history.log` `DONE`/`MISSED`/`SKIPPED` logging)
   - `syncTodo()` (`@Mon..@Sun`, `@Daily`, `@Weekday`, `@Weekend` + duplicate-count subtraction)
   - Complete, Skip, Add, Edit (across `master`/`done`/`skip`), Delete, Undo, Reorder `master.txt`
   - Analytics & Streaks (`topCompleted`, `topMissed`, `topSkipped`, consecutive-day streaks)
   - History Log viewer (last 30 dates + per-date detail rows)
   - Routine Pomodoro mode + `--status` / `--notify` support
-- [ ] Implement `TimersModel`:
+- [x] Implement `TimersModel`:
   - `parseDuration()` (`1h30m`, `45s`, bare number = minutes)
   - Countdown, Stopwatch (with laps), Pomodoro (classic 25/5 + custom intervals + cycle tracking)
   - `presets.txt` load/create/delete + default presets bootstrap
   - Dual status file updates (`/tmp/qtimer.status` and `state/timer.status`) + cleanup on stop/exit
-- [ ] Build `RoutineView.qml`, `RoutineAnalyticsDialog.qml`, `RoutineHistoryDialog.qml`, and `TimersView.qml` with full keyboard shortcuts.
-- [ ] Add comprehensive unit tests for rollover, `@` tag filtering, streak calculation, duration parsing, and preset persistence.
-- [ ] Verify & Commit: `bin/build`, `bin/test`, `git diff --check` pass -> commit Phase 2.
+- [x] Build `RoutineView.qml`, `RoutineAnalyticsDialog.qml`, `RoutineHistoryDialog.qml`, and `TimersView.qml` with full keyboard shortcuts.
+- [x] Add comprehensive unit tests for rollover, `@` tag filtering, streak calculation, duration parsing, and preset persistence.
+- [x] Verify & Commit: `bin/build`, `bin/test`, `git diff --check` pass -> commit Phase 2.
 
 ### Phase 3 — Native Tasks (`todo.txt`), Checklists & Quick Reminders Daemon
 - [ ] Implement `TasksModel` (100% native C++, zero `tuxedo` dependency):

@@ -11,6 +11,10 @@
         <file alias="ConfirmDialog.qml">ConfirmDialog.qml</file>
         <file alias="HelpOverlay.qml">HelpOverlay.qml</file>
         <file alias="NotificationBanner.qml">NotificationBanner.qml</file>
+        <file alias="RoutineView.qml">RoutineView.qml</file>
+        <file alias="RoutineAnalyticsDialog.qml">RoutineAnalyticsDialog.qml</file>
+        <file alias="RoutineHistoryDialog.qml">RoutineHistoryDialog.qml</file>
+        <file alias="TimersView.qml">TimersView.qml</file>
         <file alias="i18n/en.json">i18n/en.json</file>
         <file alias="i18n/da.json">i18n/da.json</file>
     </qresource>

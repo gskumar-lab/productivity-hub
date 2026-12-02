@@ -5,7 +5,7 @@ import QtQuick.Layouts
 import "Style.js" as Style
 
 ApplicationWindow {
-    id: root
+    id: mainWindow
     width: 1140
     height: 760
     minimumWidth: 820
@@ -24,10 +24,11 @@ ApplicationWindow {
     property int currentTab: settings ? settings.activeTab : 0
 
     readonly property bool textInputFocused: {
-        var item = root.activeFocusItem;
+        var item = mainWindow.activeFocusItem;
         return item instanceof TextInput || item instanceof TextEdit;
     }
-    readonly property bool shortcutBlocked: textInputFocused || helpVisible || confirmDialog.visible
+    readonly property bool modalDialogOpen: helpVisible || confirmDialog.visible || routineView.modalOpen
+    readonly property bool shortcutBlocked: textInputFocused || modalDialogOpen
 
     function switchTab(index) {
         currentTab = index;
@@ -35,60 +36,95 @@ ApplicationWindow {
             settings.activeTab = index;
     }
 
+    function requestQuit() {
+        if (timers.hasRunning || routine.pomoActive) {
+            confirmDialog.ask(
+                qsTr("Active Timer Running"),
+                qsTr("A timer or Pomodoro session is currently active. Quit Productivity Hub anyway?"),
+                qsTr("Quit"),
+                true
+            );
+        } else {
+            Qt.quit();
+        }
+    }
+
+    Connections {
+        target: routine
+        function onNotice(msg) { toast.show(msg, 2500, false); }
+        function onErrorOccurred(msg) { toast.show(msg, 4000, true); }
+    }
+
+    Connections {
+        target: timers
+        function onNotice(msg) { toast.show(msg, 2500, false); }
+        function onErrorOccurred(msg) { toast.show(msg, 4000, true); }
+    }
+
     Shortcut {
         sequence: "?"
         context: Qt.ApplicationShortcut
-        enabled: !root.textInputFocused && !confirmDialog.visible
-        onActivated: root.helpVisible = !root.helpVisible
+        enabled: !mainWindow.textInputFocused && !confirmDialog.visible
+        onActivated: mainWindow.helpVisible = !mainWindow.helpVisible
     }
 
     Shortcut {
         sequence: "Q"
         context: Qt.ApplicationShortcut
-        enabled: !root.shortcutBlocked
-        onActivated: Qt.quit()
+        enabled: !mainWindow.shortcutBlocked
+        onActivated: mainWindow.requestQuit()
+    }
+
+    Shortcut {
+        sequence: "Space"
+        context: Qt.ApplicationShortcut
+        enabled: !mainWindow.shortcutBlocked
+        onActivated: {
+            if (mainWindow.currentTab === 1)
+                routineView.primaryAction();
+        }
     }
 
     Shortcut {
         sequence: "1"
         context: Qt.ApplicationShortcut
-        enabled: !root.shortcutBlocked
-        onActivated: root.switchTab(0)
+        enabled: !mainWindow.shortcutBlocked
+        onActivated: mainWindow.switchTab(0)
     }
 
     Shortcut {
         sequence: "2"
         context: Qt.ApplicationShortcut
-        enabled: !root.shortcutBlocked
-        onActivated: root.switchTab(1)
+        enabled: !mainWindow.shortcutBlocked
+        onActivated: mainWindow.switchTab(1)
     }
 
     Shortcut {
         sequence: "3"
         context: Qt.ApplicationShortcut
-        enabled: !root.shortcutBlocked
-        onActivated: root.switchTab(2)
+        enabled: !mainWindow.shortcutBlocked
+        onActivated: mainWindow.switchTab(2)
     }
 
     Shortcut {
         sequence: "4"
         context: Qt.ApplicationShortcut
-        enabled: !root.shortcutBlocked
-        onActivated: root.switchTab(3)
+        enabled: !mainWindow.shortcutBlocked
+        onActivated: mainWindow.switchTab(3)
     }
 
     Shortcut {
         sequence: "5"
         context: Qt.ApplicationShortcut
-        enabled: !root.shortcutBlocked
-        onActivated: root.switchTab(4)
+        enabled: !mainWindow.shortcutBlocked
+        onActivated: mainWindow.switchTab(4)
     }
 
     Shortcut {
         sequence: "6"
         context: Qt.ApplicationShortcut
-        enabled: !root.shortcutBlocked
-        onActivated: root.switchTab(5)
+        enabled: !mainWindow.shortcutBlocked
+        onActivated: mainWindow.switchTab(5)
     }
 
     Shortcut {
@@ -171,8 +207,8 @@ ApplicationWindow {
 
                         delegate: ChoiceButton {
                             text: modelData
-                            active: root.currentTab === index
-                            onClicked: root.switchTab(index)
+                            active: mainWindow.currentTab === index
+                            onClicked: mainWindow.switchTab(index)
                         }
                     }
 
@@ -182,12 +218,12 @@ ApplicationWindow {
                         text: "?"
                         Accessible.name: qsTr("Keyboard shortcuts")
                         implicitWidth: Style.dp(34)
-                        onClicked: root.helpVisible = !root.helpVisible
+                        onClicked: mainWindow.helpVisible = !mainWindow.helpVisible
                     }
                 }
             }
 
-            // Active workspace placeholder (populated in Phases 2–4)
+            // Active workspace views
             Rectangle {
                 Layout.fillWidth: true
                 Layout.fillHeight: true
@@ -196,47 +232,73 @@ ApplicationWindow {
                 StackLayout {
                     anchors.fill: parent
                     anchors.margins: Style.padLG()
-                    currentIndex: root.currentTab
+                    currentIndex: mainWindow.currentTab
 
-                    Repeater {
-                        model: [
-                            { title: qsTr("Notes & Quick Notes"), desc: qsTr("Markdown vault, full-text search, #tags, and quick-notes.txt.") },
-                            { title: qsTr("Daily Routine"), desc: qsTr("Daily habit rollover, @tags, streaks, history, and integrated Pomodoro.") },
-                            { title: qsTr("Tasks & Checklists"), desc: qsTr("Native todo.txt manager, templates, active checklists, and due alerts.") },
-                            { title: qsTr("Timers & Pomodoro"), desc: qsTr("Countdown, stopwatch, Pomodoro intervals, and presets.") },
-                            { title: qsTr("Quick Reminders"), desc: qsTr("Detached background reminders with snooze and dismiss actions.") },
-                            { title: qsTr("Sync & Settings"), desc: qsTr("User data folder, Git sync, autosync, cron jobs, and logs.") }
-                        ]
+                    // 0: Notes (Phase 4)
+                    Rectangle {
+                        color: theme.cardBackground
+                        radius: Math.min(8, theme.radius)
+                        border.color: theme.border
+                        border.width: 1
+                        Text {
+                            anchors.centerIn: parent
+                            text: qsTr("Notes & Quick Notes")
+                            color: theme.muted
+                            font.pixelSize: Style.fs(16)
+                        }
+                    }
 
-                        delegate: Rectangle {
-                            color: theme.cardBackground
-                            radius: Math.min(8, theme.radius)
-                            border.color: theme.border
-                            border.width: 1
+                    // 1: Routine
+                    RoutineView {
+                        id: routineView
+                        activeTab: mainWindow.currentTab === 1
+                    }
 
-                            ColumnLayout {
-                                anchors.centerIn: parent
-                                width: Math.min(Style.dp(520), parent.width - Style.padXXL() * 2)
-                                spacing: Style.padSM()
+                    // 2: Tasks & Checklists (Phase 3)
+                    Rectangle {
+                        color: theme.cardBackground
+                        radius: Math.min(8, theme.radius)
+                        border.color: theme.border
+                        border.width: 1
+                        Text {
+                            anchors.centerIn: parent
+                            text: qsTr("Tasks & Checklists")
+                            color: theme.muted
+                            font.pixelSize: Style.fs(16)
+                        }
+                    }
 
-                                Text {
-                                    Layout.fillWidth: true
-                                    horizontalAlignment: Text.AlignHCenter
-                                    text: modelData.title
-                                    color: theme.foreground
-                                    font.pixelSize: Style.fs(20)
-                                    font.bold: true
-                                }
+                    // 3: Timers
+                    TimersView {
+                        id: timersView
+                        activeTab: mainWindow.currentTab === 3
+                    }
 
-                                Text {
-                                    Layout.fillWidth: true
-                                    horizontalAlignment: Text.AlignHCenter
-                                    wrapMode: Text.WordWrap
-                                    text: modelData.desc
-                                    color: theme.muted
-                                    font.pixelSize: Style.fs(14)
-                                }
-                            }
+                    // 4: Reminders (Phase 3)
+                    Rectangle {
+                        color: theme.cardBackground
+                        radius: Math.min(8, theme.radius)
+                        border.color: theme.border
+                        border.width: 1
+                        Text {
+                            anchors.centerIn: parent
+                            text: qsTr("Quick Reminders")
+                            color: theme.muted
+                            font.pixelSize: Style.fs(16)
+                        }
+                    }
+
+                    // 5: Sync & Settings (Phase 4)
+                    Rectangle {
+                        color: theme.cardBackground
+                        radius: Math.min(8, theme.radius)
+                        border.color: theme.border
+                        border.width: 1
+                        Text {
+                            anchors.centerIn: parent
+                            text: qsTr("Sync & Settings")
+                            color: theme.muted
+                            font.pixelSize: Style.fs(16)
                         }
                     }
                 }
@@ -306,12 +368,13 @@ ApplicationWindow {
             id: helpOverlay
             anchors.fill: parent
             z: 100
-            overlayVisible: root.helpVisible
-            onDismissed: root.helpVisible = false
+            overlayVisible: mainWindow.helpVisible
+            onDismissed: mainWindow.helpVisible = false
         }
 
         ConfirmDialog {
             id: confirmDialog
+            onConfirmed: Qt.quit()
         }
     }
 }

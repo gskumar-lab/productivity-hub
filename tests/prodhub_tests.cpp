@@ -9,8 +9,10 @@
 #include "corepaths.h"
 #include "gitsync.h"
 #include "notifier.h"
+#include "routinemodel.h"
 #include "settings.h"
 #include "theme.h"
+#include "timersmodel.h"
 #include "translator.h"
 
 class ProdHubTests : public QObject {
@@ -213,6 +215,88 @@ private slots:
         QCOMPARE(syncA.syncBlocking(), 0);
         QVERIFY(syncA.logText().contains(QStringLiteral("sync.lock")));
         lock.unlock();
+    }
+
+    void routineTagFilteringRolloverAndStreaks()
+    {
+        QTemporaryDir dir;
+        CorePaths paths(nullptr, dir.path());
+
+        // Write master tasks covering untagged, @Daily, @Weekday, @Weekend, @Wed
+        writeFile(paths.routineDir() + QStringLiteral("/master.txt"),
+                  "Drink water\n"
+                  "Standup @Weekday\n"
+                  "Long hike @Weekend\n"
+                  "Midweek review @Wed\n"
+                  "10 pushups @Daily\n"
+                  "10 pushups @Daily\n");
+
+        // Pre-seed history for streaks: 3 consecutive DONE days for "Drink water", broken for "Standup"
+        writeFile(paths.routineDir() + QStringLiteral("/history.log"),
+                  "2026-11-29 DONE Drink water\n"
+                  "2026-11-29 DONE Standup\n"
+                  "2026-11-30 DONE Drink water\n"
+                  "2026-11-30 MISSED Standup\n"
+                  "2026-12-01 DONE Drink water\n"
+                  "2026-12-01 DONE Standup\n");
+        writeFile(paths.routineDir() + QStringLiteral("/last_run.txt"), "2026-12-01\n");
+        writeFile(paths.routineDir() + QStringLiteral("/done.txt"), "Evening walk\n");
+        writeFile(paths.routineDir() + QStringLiteral("/todo.txt"), "Missed yesterday\n");
+
+        RoutineModel model(&paths);
+        // Rollover on explicit Wednesday (2026-12-02)
+        const QDate wednesday(2026, 12, 2);
+        model.checkRollover(wednesday);
+        model.syncTodo(wednesday);
+
+        // Verify Saturday vs Wednesday filtering
+        const QDate saturday(2026, 12, 5);
+        QVERIFY(RoutineModel::matchesScheduleTags(QStringLiteral("Drink water"), wednesday));
+        QVERIFY(RoutineModel::matchesScheduleTags(QStringLiteral("Standup @Weekday"), wednesday));
+        QVERIFY(!RoutineModel::matchesScheduleTags(QStringLiteral("Long hike @Weekend"), wednesday));
+        QVERIFY(RoutineModel::matchesScheduleTags(QStringLiteral("Midweek review @Wed"), wednesday));
+        QVERIFY(RoutineModel::matchesScheduleTags(QStringLiteral("Long hike @Weekend"), saturday));
+        QVERIFY(!RoutineModel::matchesScheduleTags(QStringLiteral("Standup @Weekday"), saturday));
+
+        // Verify duplicate-count subtraction when completing one of two "10 pushups @Daily"
+        model.completeTaskByText(QStringLiteral("10 pushups @Daily"));
+        QCOMPARE(model.todoTasks().count(QStringLiteral("10 pushups @Daily")), 1);
+
+        // Verify analytics & streaks
+        model.refreshAnalytics();
+        QVERIFY(!model.streaks().isEmpty());
+        QCOMPARE(model.streaks().first().toMap().value(QStringLiteral("task")).toString(),
+                 QStringLiteral("Drink water"));
+        QCOMPARE(model.streaks().first().toMap().value(QStringLiteral("days")).toInt(), 3);
+        QVERIFY(model.statusLine().startsWith(QStringLiteral("Routine:")));
+    }
+
+    void timersParseDurationAndPresets()
+    {
+        QCOMPARE(TimersModel::parseDuration(QStringLiteral("15")), 900);
+        QCOMPARE(TimersModel::parseDuration(QStringLiteral("10m")), 600);
+        QCOMPARE(TimersModel::parseDuration(QStringLiteral("1h30m")), 5400);
+        QCOMPARE(TimersModel::parseDuration(QStringLiteral("45s")), 45);
+        QCOMPARE(TimersModel::formatTime(3661), QStringLiteral("01:01:01"));
+
+        QTemporaryDir dir;
+        CorePaths paths(nullptr, dir.path());
+        TimersModel timers(&paths);
+
+        // Default presets bootstrapped
+        QCOMPARE(timers.presets().size(), 3);
+        QVERIFY(timers.createPreset(QStringLiteral("Deep Work"), QStringLiteral("45m")));
+        QCOMPARE(timers.presets().size(), 4);
+
+        const int id = timers.startPreset(QStringLiteral("Deep Work"));
+        QVERIFY(id > 0);
+        QVERIFY(timers.hasRunning());
+        QVERIFY(QFileInfo::exists(paths.timerStatusFile()));
+        timers.stopTimer(id);
+        QVERIFY(!timers.hasRunning());
+        QVERIFY(!QFileInfo::exists(paths.timerStatusFile()));
+        QVERIFY(timers.deletePreset(QStringLiteral("Deep Work")));
+        QCOMPARE(timers.presets().size(), 3);
     }
 
 private:

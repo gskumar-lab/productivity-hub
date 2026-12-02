@@ -9,8 +9,10 @@
 
 #include "corepaths.h"
 #include "gitsync.h"
+#include "routinemodel.h"
 #include "settings.h"
 #include "theme.h"
+#include "timersmodel.h"
 #include "translator.h"
 
 int main(int argc, char *argv[])
@@ -29,6 +31,8 @@ int main(int argc, char *argv[])
     Settings settings;
     CorePaths paths(&settings);
     GitSync gitSync(&paths);
+    RoutineModel routine(&paths, &gitSync);
+    TimersModel timers(&paths, &gitSync);
     Theme theme(QStringLiteral("prodhub"));
 
     QQmlApplicationEngine engine;
@@ -38,6 +42,8 @@ int main(int argc, char *argv[])
     engine.rootContext()->setContextProperty(QStringLiteral("settings"), &settings);
     engine.rootContext()->setContextProperty(QStringLiteral("paths"), &paths);
     engine.rootContext()->setContextProperty(QStringLiteral("gitSync"), &gitSync);
+    engine.rootContext()->setContextProperty(QStringLiteral("routine"), &routine);
+    engine.rootContext()->setContextProperty(QStringLiteral("timers"), &timers);
 
     engine.load(QUrl(QStringLiteral("qrc:/Main.qml")));
     if (engine.rootObjects().isEmpty())

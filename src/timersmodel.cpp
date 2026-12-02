@@ -1,0 +1,535 @@
+#include "timersmodel.h"
+#include "corepaths.h"
+#include "gitsync.h"
+#include "notifier.h"
+
+#include <QFile>
+#include <QFileInfo>
+#include <QRegularExpression>
+#include <QVariantMap>
+
+TimersModel::TimersModel(CorePaths *paths, GitSync *gitSync, QObject *parent)
+    : QObject(parent),
+      m_paths(paths),
+      m_gitSync(gitSync)
+{
+    m_tickTimer.setInterval(1000);
+    connect(&m_tickTimer, &QTimer::timeout, this, &TimersModel::onTick);
+
+    connect(&m_watcher, &QFileSystemWatcher::fileChanged, this, &TimersModel::reloadPresets);
+
+    if (m_paths) {
+        connect(m_paths, &CorePaths::pathsChanged, this, &TimersModel::reloadPresets);
+        if (m_gitSync)
+            connect(m_gitSync, &GitSync::dataReloaded, this, &TimersModel::reloadPresets);
+        reloadPresets();
+    }
+}
+
+TimersModel::~TimersModel()
+{
+    clearStatusFiles();
+}
+
+int TimersModel::parseDuration(const QString &input)
+{
+    const QString trimmed = input.trimmed();
+    if (trimmed.isEmpty())
+        return 0;
+
+    static const QRegularExpression reH(QStringLiteral("(\\d+)\\s*h"), QRegularExpression::CaseInsensitiveOption);
+    static const QRegularExpression reM(QStringLiteral("(\\d+)\\s*m"), QRegularExpression::CaseInsensitiveOption);
+    static const QRegularExpression reS(QStringLiteral("(\\d+)\\s*s"), QRegularExpression::CaseInsensitiveOption);
+
+    int h = 0;
+    int m = 0;
+    int s = 0;
+    bool matchedUnit = false;
+
+    auto sumMatches = [&](const QRegularExpression &re) {
+        int total = 0;
+        auto it = re.globalMatch(trimmed);
+        while (it.hasNext()) {
+            matchedUnit = true;
+            total += it.next().captured(1).toInt();
+        }
+        return total;
+    };
+
+    h = sumMatches(reH);
+    m = sumMatches(reM);
+    s = sumMatches(reS);
+
+    if (!matchedUnit) {
+        bool ok = false;
+        const int mins = trimmed.toInt(&ok);
+        if (ok && mins > 0)
+            m = mins;
+    }
+
+    return h * 3600 + m * 60 + s;
+}
+
+QString TimersModel::formatTime(int seconds)
+{
+    const int t = qMax(0, seconds);
+    const int h = t / 3600;
+    const int m = (t % 3600) / 60;
+    const int s = t % 60;
+    return QStringLiteral("%1:%2:%3")
+        .arg(h, 2, 10, QLatin1Char('0'))
+        .arg(m, 2, 10, QLatin1Char('0'))
+        .arg(s, 2, 10, QLatin1Char('0'));
+}
+
+QVariantList TimersModel::activeTimers() const
+{
+    QVariantList out;
+    for (const TimerEntry &t : m_timers) {
+        QVariantMap map;
+        map.insert(QStringLiteral("id"), t.id);
+        map.insert(QStringLiteral("kind"), t.kind);
+        map.insert(QStringLiteral("label"), t.label);
+        map.insert(QStringLiteral("totalSecs"), t.totalSecs);
+        map.insert(QStringLiteral("currentSecs"), t.currentSecs);
+        map.insert(QStringLiteral("paused"), t.paused);
+        map.insert(QStringLiteral("finished"), t.finished);
+        map.insert(QStringLiteral("urgent"),
+                   t.kind != QStringLiteral("stopwatch") && !t.finished && t.currentSecs <= 10);
+        map.insert(QStringLiteral("phase"), t.phase);
+        map.insert(QStringLiteral("cycle"), t.cycle);
+        map.insert(QStringLiteral("timeText"), formatTime(t.currentSecs));
+        qreal progress = 0.0;
+        if (t.kind != QStringLiteral("stopwatch") && t.totalSecs > 0)
+            progress = qBound(0.0, static_cast<qreal>(t.totalSecs - t.currentSecs) / t.totalSecs, 1.0);
+        map.insert(QStringLiteral("progress"), progress);
+        map.insert(QStringLiteral("laps"), t.laps);
+        out << map;
+    }
+    return out;
+}
+
+bool TimersModel::hasRunning() const
+{
+    for (const TimerEntry &t : m_timers) {
+        if (!t.finished)
+            return true;
+    }
+    return false;
+}
+
+int TimersModel::findIndex(int id) const
+{
+    for (int i = 0; i < m_timers.size(); ++i) {
+        if (m_timers.at(i).id == id)
+            return i;
+    }
+    return -1;
+}
+
+int TimersModel::startCountdown(const QString &durationExpr, const QString &label)
+{
+    const int secs = parseDuration(durationExpr);
+    if (secs <= 0) {
+        emit errorOccurred(tr("Invalid time format: '%1'").arg(durationExpr));
+        return -1;
+    }
+    const QString effectiveLabel =
+        label.trimmed().isEmpty() ? tr("Timer (%1)").arg(durationExpr.trimmed()) : label.trimmed();
+    return startCountdownSecs(secs, effectiveLabel);
+}
+
+int TimersModel::startCountdownSecs(int secs, const QString &label)
+{
+    if (secs <= 0) {
+        emit errorOccurred(tr("Duration must be greater than zero."));
+        return -1;
+    }
+    TimerEntry entry;
+    entry.id = m_nextId++;
+    entry.kind = QStringLiteral("countdown");
+    entry.label = label.trimmed().isEmpty() ? tr("Timer") : label.trimmed();
+    entry.totalSecs = secs;
+    entry.currentSecs = secs;
+    m_timers.prepend(entry);
+    if (!m_tickTimer.isActive())
+        m_tickTimer.start();
+    updateStatusFiles();
+    emit timersChanged();
+    if (m_paths)
+        m_paths->logEvent(QStringLiteral("Started countdown: %1 (%2s)").arg(entry.label).arg(secs));
+    return entry.id;
+}
+
+int TimersModel::startStopwatch(const QString &label)
+{
+    TimerEntry entry;
+    entry.id = m_nextId++;
+    entry.kind = QStringLiteral("stopwatch");
+    entry.label = label.trimmed().isEmpty() ? tr("Stopwatch") : label.trimmed();
+    entry.totalSecs = 0;
+    entry.currentSecs = 0;
+    m_timers.prepend(entry);
+    if (!m_tickTimer.isActive())
+        m_tickTimer.start();
+    updateStatusFiles();
+    emit timersChanged();
+    if (m_paths)
+        m_paths->logEvent(QStringLiteral("Started stopwatch"));
+    return entry.id;
+}
+
+int TimersModel::startPomodoro(const QString &workExpr, const QString &breakExpr)
+{
+    const int w = parseDuration(workExpr);
+    const int b = parseDuration(breakExpr);
+    if (w <= 0 || b <= 0) {
+        emit errorOccurred(tr("Invalid interval format."));
+        return -1;
+    }
+    return startPomodoroSecs(w, b);
+}
+
+int TimersModel::startPomodoroSecs(int workSecs, int breakSecs)
+{
+    if (workSecs <= 0 || breakSecs <= 0) {
+        emit errorOccurred(tr("Work and break intervals must be greater than zero."));
+        return -1;
+    }
+    TimerEntry entry;
+    entry.id = m_nextId++;
+    entry.kind = QStringLiteral("pomodoro");
+    entry.workSecs = workSecs;
+    entry.breakSecs = breakSecs;
+    entry.cycle = 1;
+    entry.phase = QStringLiteral("work");
+    entry.label = tr("Pomodoro (Cycle %1)").arg(entry.cycle);
+    entry.totalSecs = workSecs;
+    entry.currentSecs = workSecs;
+    m_timers.prepend(entry);
+    if (!m_tickTimer.isActive())
+        m_tickTimer.start();
+    updateStatusFiles();
+    emit timersChanged();
+    if (m_paths)
+        m_paths->logEvent(QStringLiteral("Started Pomodoro (%1s/%2s)").arg(workSecs).arg(breakSecs));
+    return entry.id;
+}
+
+int TimersModel::startPreset(const QString &name)
+{
+    for (const QVariant &v : m_presets) {
+        const QVariantMap m = v.toMap();
+        if (m.value(QStringLiteral("name")).toString() == name) {
+            return startCountdownSecs(m.value(QStringLiteral("seconds")).toInt(), name);
+        }
+    }
+    emit errorOccurred(tr("Preset not found: %1").arg(name));
+    return -1;
+}
+
+void TimersModel::togglePause(int id)
+{
+    const int idx = findIndex(id);
+    if (idx < 0 || m_timers.at(idx).finished)
+        return;
+    m_timers[idx].paused = !m_timers[idx].paused;
+    updateStatusFiles();
+    emit timersChanged();
+}
+
+void TimersModel::skipTimer(int id)
+{
+    const int idx = findIndex(id);
+    if (idx < 0)
+        return;
+    TimerEntry &t = m_timers[idx];
+    if (t.kind == QStringLiteral("stopwatch")) {
+        t.finished = true;
+        t.paused = true;
+    } else if (t.kind == QStringLiteral("pomodoro")) {
+        t.currentSecs = 0;
+        t.phase = (t.phase == QStringLiteral("work"))
+                      ? QStringLiteral("await_break")
+                      : QStringLiteral("await_work");
+    } else {
+        t.currentSecs = 0;
+        t.finished = true;
+    }
+    updateStatusFiles();
+    emit timersChanged();
+}
+
+void TimersModel::resetTimer(int id)
+{
+    const int idx = findIndex(id);
+    if (idx < 0)
+        return;
+    TimerEntry &t = m_timers[idx];
+    t.finished = false;
+    t.paused = false;
+    if (t.kind == QStringLiteral("stopwatch")) {
+        t.currentSecs = 0;
+        t.laps.clear();
+    } else {
+        t.currentSecs = t.totalSecs;
+    }
+    if (!m_tickTimer.isActive())
+        m_tickTimer.start();
+    updateStatusFiles();
+    emit timersChanged();
+}
+
+void TimersModel::stopTimer(int id)
+{
+    const int idx = findIndex(id);
+    if (idx < 0)
+        return;
+    m_timers.removeAt(idx);
+    if (m_timers.isEmpty())
+        m_tickTimer.stop();
+    updateStatusFiles();
+    emit timersChanged();
+}
+
+void TimersModel::lapStopwatch(int id)
+{
+    const int idx = findIndex(id);
+    if (idx < 0 || m_timers.at(idx).kind != QStringLiteral("stopwatch"))
+        return;
+    m_timers[idx].laps.prepend(formatTime(m_timers.at(idx).currentSecs));
+    emit timersChanged();
+}
+
+void TimersModel::advancePomodoro(int id)
+{
+    const int idx = findIndex(id);
+    if (idx < 0 || m_timers.at(idx).kind != QStringLiteral("pomodoro"))
+        return;
+    TimerEntry &t = m_timers[idx];
+    if (t.phase == QStringLiteral("await_break")) {
+        t.phase = QStringLiteral("break");
+        t.label = tr("Short Break (Cycle %1)").arg(t.cycle);
+        t.totalSecs = t.breakSecs;
+        t.currentSecs = t.breakSecs;
+        t.paused = false;
+    } else if (t.phase == QStringLiteral("await_work")) {
+        t.cycle += 1;
+        t.phase = QStringLiteral("work");
+        t.label = tr("Pomodoro (Cycle %1)").arg(t.cycle);
+        t.totalSecs = t.workSecs;
+        t.currentSecs = t.workSecs;
+        t.paused = false;
+    }
+    if (!m_tickTimer.isActive())
+        m_tickTimer.start();
+    updateStatusFiles();
+    emit timersChanged();
+}
+
+void TimersModel::onTick()
+{
+    bool changed = false;
+    bool anyActive = false;
+
+    for (TimerEntry &t : m_timers) {
+        if (t.finished || t.paused) {
+            if (!t.finished)
+                anyActive = true;
+            continue;
+        }
+        if (t.kind == QStringLiteral("pomodoro")
+            && (t.phase == QStringLiteral("await_break") || t.phase == QStringLiteral("await_work"))) {
+            anyActive = true;
+            continue;
+        }
+
+        anyActive = true;
+        changed = true;
+
+        if (t.kind == QStringLiteral("stopwatch")) {
+            t.currentSecs += 1;
+            continue;
+        }
+
+        if (t.currentSecs > 0)
+            t.currentSecs -= 1;
+
+        if (t.currentSecs <= 0) {
+            Notifier::playSound();
+            if (t.kind == QStringLiteral("pomodoro")) {
+                if (t.phase == QStringLiteral("work")) {
+                    Notifier::send(tr("Timer Complete"),
+                                   tr("Pomodoro Cycle %1 work finished!").arg(t.cycle),
+                                   QStringLiteral("critical"), 0, QStringLiteral("alarm-timer"));
+                    t.phase = QStringLiteral("await_break");
+                } else {
+                    Notifier::send(tr("Timer Complete"),
+                                   tr("Break (Cycle %1) finished!").arg(t.cycle),
+                                   QStringLiteral("critical"), 0, QStringLiteral("alarm-timer"));
+                    t.phase = QStringLiteral("await_work");
+                }
+            } else {
+                t.finished = true;
+                Notifier::send(tr("Timer Complete"),
+                               tr("%1 has finished!").arg(t.label),
+                               QStringLiteral("critical"), 0, QStringLiteral("alarm-timer"));
+            }
+        }
+    }
+
+    if (!anyActive)
+        m_tickTimer.stop();
+    updateStatusFiles();
+    if (changed)
+        emit timersChanged();
+}
+
+void TimersModel::updateStatusFiles()
+{
+    QString statusLine;
+    for (const TimerEntry &t : m_timers) {
+        if (t.finished)
+            continue;
+        if (t.kind == QStringLiteral("stopwatch"))
+            statusLine = QStringLiteral("Stopwatch: %1").arg(formatTime(t.currentSecs));
+        else
+            statusLine = QStringLiteral("%1: %2").arg(t.label, formatTime(t.currentSecs));
+        break;
+    }
+
+    if (statusLine.isEmpty()) {
+        clearStatusFiles();
+        return;
+    }
+
+    const QByteArray data = statusLine.toUtf8() + '\n';
+    CorePaths::writeFileAtomically(CorePaths::tmpTimerStatusFile(), data);
+    if (m_paths)
+        CorePaths::writeFileAtomically(m_paths->timerStatusFile(), data);
+}
+
+void TimersModel::clearStatusFiles()
+{
+    QFile::remove(CorePaths::tmpTimerStatusFile());
+    if (m_paths)
+        QFile::remove(m_paths->timerStatusFile());
+}
+
+void TimersModel::ensureDefaultPresets()
+{
+    if (!m_paths)
+        return;
+    m_paths->ensureDirectories();
+    const QString file = m_paths->presetsFile();
+    if (!QFileInfo::exists(file)) {
+        const QByteArray defaults =
+            "Tea (5m)|300\n"
+            "Soft-Boiled Egg (6m)|360\n"
+            "Power Nap (20m)|1200\n";
+        CorePaths::writeFileAtomically(file, defaults);
+    }
+}
+
+void TimersModel::reloadPresets()
+{
+    if (!m_paths)
+        return;
+    ensureDefaultPresets();
+
+    const QStringList existing = m_watcher.files();
+    if (!existing.isEmpty())
+        m_watcher.removePaths(existing);
+    if (QFileInfo::exists(m_paths->presetsFile()))
+        m_watcher.addPath(m_paths->presetsFile());
+
+    m_presets.clear();
+    QFile f(m_paths->presetsFile());
+    if (f.open(QIODevice::ReadOnly | QIODevice::Text)) {
+        while (!f.atEnd()) {
+            const QString line = QString::fromUtf8(f.readLine()).trimmed();
+            const int sep = line.indexOf(QLatin1Char('|'));
+            if (sep <= 0)
+                continue;
+            const QString name = line.left(sep).trimmed();
+            const int secs = line.mid(sep + 1).trimmed().toInt();
+            if (name.isEmpty() || secs <= 0)
+                continue;
+            QVariantMap m;
+            m.insert(QStringLiteral("name"), name);
+            m.insert(QStringLiteral("seconds"), secs);
+            m.insert(QStringLiteral("formatted"), formatTime(secs));
+            m_presets << m;
+        }
+    }
+    emit presetsChanged();
+}
+
+bool TimersModel::savePresets(QString *err)
+{
+    if (!m_paths)
+        return false;
+    QByteArray out;
+    for (const QVariant &v : m_presets) {
+        const QVariantMap m = v.toMap();
+        out += m.value(QStringLiteral("name")).toString().toUtf8();
+        out += '|';
+        out += QByteArray::number(m.value(QStringLiteral("seconds")).toInt());
+        out += '\n';
+    }
+    return CorePaths::writeFileAtomically(m_paths->presetsFile(), out, err);
+}
+
+bool TimersModel::createPreset(const QString &name, const QString &durationExpr)
+{
+    const QString clean = name.trimmed().replace(QLatin1Char('|'), QLatin1Char('-'));
+    const int secs = parseDuration(durationExpr);
+    if (clean.isEmpty()) {
+        emit errorOccurred(tr("Preset name cannot be empty."));
+        return false;
+    }
+    if (secs <= 0) {
+        emit errorOccurred(tr("Invalid duration: '%1'").arg(durationExpr));
+        return false;
+    }
+    QVariantMap m;
+    m.insert(QStringLiteral("name"), clean);
+    m.insert(QStringLiteral("seconds"), secs);
+    m.insert(QStringLiteral("formatted"), formatTime(secs));
+    m_presets << m;
+
+    QString err;
+    if (!savePresets(&err)) {
+        emit errorOccurred(err);
+        return false;
+    }
+    emit presetsChanged();
+    emit notice(tr("Preset '%1' saved.").arg(clean));
+    if (m_gitSync)
+        m_gitSync->autoSync();
+    return true;
+}
+
+bool TimersModel::deletePreset(const QString &name)
+{
+    bool removed = false;
+    for (int i = m_presets.size() - 1; i >= 0; --i) {
+        if (m_presets.at(i).toMap().value(QStringLiteral("name")).toString() == name) {
+            m_presets.removeAt(i);
+            removed = true;
+        }
+    }
+    if (!removed)
+        return false;
+
+    QString err;
+    if (!savePresets(&err)) {
+        emit errorOccurred(err);
+        return false;
+    }
+    emit presetsChanged();
+    emit notice(tr("Deleted preset '%1'.").arg(name));
+    if (m_gitSync)
+        m_gitSync->autoSync();
+    return true;
+}
