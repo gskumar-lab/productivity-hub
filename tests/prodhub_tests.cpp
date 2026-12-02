@@ -9,8 +9,10 @@
 #include "corepaths.h"
 #include "gitsync.h"
 #include "notifier.h"
+#include "remindersmodel.h"
 #include "routinemodel.h"
 #include "settings.h"
+#include "tasksmodel.h"
 #include "theme.h"
 #include "timersmodel.h"
 #include "translator.h"
@@ -297,6 +299,87 @@ private slots:
         QVERIFY(!QFileInfo::exists(paths.timerStatusFile()));
         QVERIFY(timers.deletePreset(QStringLiteral("Deep Work")));
         QCOMPARE(timers.presets().size(), 3);
+    }
+
+    void nativeTasksTodoTxtAndChecklists()
+    {
+        QTemporaryDir dir;
+        CorePaths paths(nullptr, dir.path());
+
+        // Seed inbox.txt and a checklist template
+        writeFile(paths.inboxFile(), "Captured from phone +mobile due:today\n");
+        writeFile(paths.checklistsDir() + QStringLiteral("/weekly_review.txt"),
+                  "[ ] Inbox zero\n[x] Backup done\n[ ] Plan next sprint\n");
+
+        TasksModel model(&paths);
+        // Inbox should have auto-merged into todo.txt
+        QCOMPARE(model.pendingCount(), 1);
+        QCOMPARE(model.todayCount(), 1);
+
+        // Add recurring + overdue + project/context tasks
+        QVERIFY(model.addTask(QStringLiteral("Pay rent +home @bills due:2025-01-01 rec:+1m"),
+                              QStringLiteral("A")));
+        QCOMPARE(model.overdueCount(), 1);
+
+        // Toggle done on recurring task -> spawns next month instance due:2025-02-01
+        int rentLine = 0;
+        for (const auto &it : model.allItems()) {
+            if (it.raw.contains(QStringLiteral("Pay rent")))
+                rentLine = it.lineNumber;
+        }
+        QVERIFY(rentLine > 0);
+        QVERIFY(model.toggleDone(rentLine));
+        QCOMPARE(model.completedCount(), 1);
+        QVERIFY(model.allItems().last().raw.contains(QStringLiteral("due:2025-02-01")));
+
+        // Archive completed task to done.txt
+        QCOMPARE(model.archiveCompleted(), 1);
+        QCOMPARE(model.completedCount(), 0);
+        QVERIFY(QFileInfo::exists(paths.doneFile()));
+
+        // Checklists: start from template, verify unchecked sorted before checked, export unchecked
+        QVERIFY(model.startChecklistFromTemplate(QStringLiteral("weekly_review.txt")));
+        QCOMPARE(model.currentChecklistTitle(), QStringLiteral("weekly_review"));
+        QCOMPARE(model.currentChecklistItems().size(), 3);
+        QCOMPARE(model.currentChecklistItems().at(0).toMap().value(QStringLiteral("checked")).toBool(), false);
+        QCOMPARE(model.currentChecklistItems().at(2).toMap().value(QStringLiteral("checked")).toBool(), true);
+
+        QCOMPARE(model.exportAllUncheckedToTodo(), 2);
+        QVERIFY(model.projects().contains(QStringLiteral("checklist")));
+        QVERIFY(model.contexts().contains(QStringLiteral("weekly_review")));
+    }
+
+    void remindersTimeParsingAndJobLifecycle()
+    {
+        const QDateTime ref(QDate(2026, 12, 2), QTime(14, 0, 0));
+        int secs = 0;
+        QString label;
+
+        QVERIFY(RemindersModel::parseReminderTime(QStringLiteral("45"), &secs, &label, ref));
+        QCOMPARE(secs, 45 * 60);
+        QCOMPARE(label, QStringLiteral("45m"));
+
+        QVERIFY(RemindersModel::parseReminderTime(QStringLiteral("2h"), &secs, &label, ref));
+        QCOMPARE(secs, 7200);
+        QCOMPARE(label, QStringLiteral("2h"));
+
+        QVERIFY(RemindersModel::parseReminderTime(QStringLiteral("30s"), &secs, &label, ref));
+        QCOMPARE(secs, 30);
+
+        // Future time today (14:30) vs past time today (13:00 -> rolls to next day)
+        QVERIFY(RemindersModel::parseReminderTime(QStringLiteral("14:30"), &secs, &label, ref));
+        QCOMPARE(secs, 1800);
+        QVERIFY(RemindersModel::parseReminderTime(QStringLiteral("13:00"), &secs, &label, ref));
+        QCOMPARE(secs, 23 * 3600);
+
+        // Stale .job cleanup on reload
+        QTemporaryDir dir;
+        CorePaths paths(nullptr, dir.path());
+        writeFile(paths.remindersDir() + QStringLiteral("/reminder_stale.job"),
+                  "1000\n60\n99999999\nStale test\n");
+        RemindersModel reminders(&paths);
+        QCOMPARE(reminders.activeReminders().size(), 0);
+        QVERIFY(!QFileInfo::exists(paths.remindersDir() + QStringLiteral("/reminder_stale.job")));
     }
 
 private:

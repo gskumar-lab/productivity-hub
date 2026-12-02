@@ -14,7 +14,10 @@
         <file alias="RoutineView.qml">RoutineView.qml</file>
         <file alias="RoutineAnalyticsDialog.qml">RoutineAnalyticsDialog.qml</file>
         <file alias="RoutineHistoryDialog.qml">RoutineHistoryDialog.qml</file>
+        <file alias="TasksView.qml">TasksView.qml</file>
+        <file alias="ChecklistsView.qml">ChecklistsView.qml</file>
         <file alias="TimersView.qml">TimersView.qml</file>
+        <file alias="RemindersView.qml">RemindersView.qml</file>
         <file alias="i18n/en.json">i18n/en.json</file>
         <file alias="i18n/da.json">i18n/da.json</file>
     </qresource>

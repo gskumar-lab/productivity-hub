@@ -1,5 +1,6 @@
 // prodhub — Unified Omarchy productivity hub.
 
+#include <QCoreApplication>
 #include <QGuiApplication>
 #include <QIcon>
 #include <QQmlApplicationEngine>
@@ -9,14 +10,24 @@
 
 #include "corepaths.h"
 #include "gitsync.h"
+#include "remindersmodel.h"
 #include "routinemodel.h"
 #include "settings.h"
+#include "tasksmodel.h"
 #include "theme.h"
 #include "timersmodel.h"
 #include "translator.h"
 
 int main(int argc, char *argv[])
 {
+    // Detached reminder worker needs no GUI/display connection.
+    for (int i = 1; i + 1 < argc; ++i) {
+        if (QString::fromLocal8Bit(argv[i]) == QStringLiteral("--reminder-worker")) {
+            QCoreApplication workerApp(argc, argv);
+            return RemindersModel::runWorker(QString::fromLocal8Bit(argv[i + 1]));
+        }
+    }
+
     QGuiApplication app(argc, argv);
     app.setApplicationName(QStringLiteral("prodhub"));
     app.setApplicationVersion(QStringLiteral("0.1.0"));
@@ -33,6 +44,8 @@ int main(int argc, char *argv[])
     GitSync gitSync(&paths);
     RoutineModel routine(&paths, &gitSync);
     TimersModel timers(&paths, &gitSync);
+    TasksModel tasksModel(&paths, &gitSync);
+    RemindersModel reminders(&paths);
     Theme theme(QStringLiteral("prodhub"));
 
     QQmlApplicationEngine engine;
@@ -44,6 +57,8 @@ int main(int argc, char *argv[])
     engine.rootContext()->setContextProperty(QStringLiteral("gitSync"), &gitSync);
     engine.rootContext()->setContextProperty(QStringLiteral("routine"), &routine);
     engine.rootContext()->setContextProperty(QStringLiteral("timers"), &timers);
+    engine.rootContext()->setContextProperty(QStringLiteral("tasksModel"), &tasksModel);
+    engine.rootContext()->setContextProperty(QStringLiteral("reminders"), &reminders);
 
     engine.load(QUrl(QStringLiteral("qrc:/Main.qml")));
     if (engine.rootObjects().isEmpty())

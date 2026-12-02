@@ -367,19 +367,19 @@ By default `prodhub` points to `~/.productivity-suite` (or any folder the user p
 - [x] Verify & Commit: `bin/build`, `bin/test`, `git diff --check` pass -> commit Phase 2.
 
 ### Phase 3 — Native Tasks (`todo.txt`), Checklists & Quick Reminders Daemon
-- [ ] Implement `TasksModel` (100% native C++, zero `tuxedo` dependency):
+- [x] Implement `TasksModel` (100% native C++, zero `tuxedo` dependency):
   - `todo.txt` parser/serializer preserving priorities `(A–Z)`, creation/completion dates, `+projects`, `@contexts`, `due:YYYY-MM-DD`, `t:YYYY-MM-DD`, `rec:` recurrence, and `x YYYY-MM-DD` completion
   - Natural-language due date parser + recurrence advancement on completion + filtering (Pending / Completed / Today / Overdue / Threshold / Project / Context / Search)
   - Add, Edit, Prepend, Append, Priority change, Toggle done, Delete, Archive to `done.txt`, plus `inbox.txt` merge & external file watcher
   - Today & Overdue reminder counts + desktop notifications + cron toggles (`# TUXEDO_WRAPPER_CRON_TODAY` / `OVERDUE`)
   - Checklists manager: templates (`checklists/*.txt`) CRUD, active checklists (`active/*_YYYYMMDD_HHMM.txt`), blank checklist creation, auto-sorting unchecked above checked, multi-toggle, export unchecked items to `todo.txt` (`+checklist @<name>`), delete active checklist
-- [ ] Implement `RemindersModel`:
+- [x] Implement `RemindersModel`:
   - Time parser (bare minutes, `Ns`/`Nm`/`Nh`, wall-clock `HH:MM` / `date -d` style with next-day rollover)
   - Detached worker (`--reminder-worker <job_file>`) writing 4-line `.job` files (`start`, `secs`, `pid`, `msg`), surviving GUI close, sending critical notification with `Snooze 10m` (600s loop) & `Dismiss` actions
   - Active `.job` discovery with PID liveness check, `k<id>` / button cancel, and `--notify` active summary
-- [ ] Build `TasksView.qml`, `ChecklistsView.qml`, `RemindersView.qml`, and quick-add dialogs.
-- [ ] Add unit tests for `todo.txt` round-tripping, natural dates, `rec:`/`t:` handling, due/overdue filtering, `inbox.txt` merge, checklist sorting & export, reminder time parsing, and `.job` lifecycle.
-- [ ] Verify & Commit: `bin/build`, `bin/test`, `git diff --check` pass -> commit Phase 3.
+- [x] Build `TasksView.qml`, `ChecklistsView.qml`, `RemindersView.qml`, and quick-add dialogs.
+- [x] Add unit tests for `todo.txt` round-tripping, natural dates, `rec:`/`t:` handling, due/overdue filtering, `inbox.txt` merge, checklist sorting & export, reminder time parsing, and `.job` lifecycle.
+- [x] Verify & Commit: `bin/build`, `bin/test`, `git diff --check` pass -> commit Phase 3.
 
 ### Phase 4 — Notes Vault, Quick Notes & Sync/Settings Views
 - [ ] Implement `NotesModel`:

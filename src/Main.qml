@@ -27,7 +27,8 @@ ApplicationWindow {
         var item = mainWindow.activeFocusItem;
         return item instanceof TextInput || item instanceof TextEdit;
     }
-    readonly property bool modalDialogOpen: helpVisible || confirmDialog.visible || routineView.modalOpen
+    readonly property bool modalDialogOpen: helpVisible || confirmDialog.visible
+                                          || routineView.modalOpen || tasksView.modalOpen
     readonly property bool shortcutBlocked: textInputFocused || modalDialogOpen
 
     function switchTab(index) {
@@ -57,6 +58,18 @@ ApplicationWindow {
 
     Connections {
         target: timers
+        function onNotice(msg) { toast.show(msg, 2500, false); }
+        function onErrorOccurred(msg) { toast.show(msg, 4000, true); }
+    }
+
+    Connections {
+        target: tasksModel
+        function onNotice(msg) { toast.show(msg, 2500, false); }
+        function onErrorOccurred(msg) { toast.show(msg, 4000, true); }
+    }
+
+    Connections {
+        target: reminders
         function onNotice(msg) { toast.show(msg, 2500, false); }
         function onErrorOccurred(msg) { toast.show(msg, 4000, true); }
     }
@@ -254,18 +267,10 @@ ApplicationWindow {
                         activeTab: mainWindow.currentTab === 1
                     }
 
-                    // 2: Tasks & Checklists (Phase 3)
-                    Rectangle {
-                        color: theme.cardBackground
-                        radius: Math.min(8, theme.radius)
-                        border.color: theme.border
-                        border.width: 1
-                        Text {
-                            anchors.centerIn: parent
-                            text: qsTr("Tasks & Checklists")
-                            color: theme.muted
-                            font.pixelSize: Style.fs(16)
-                        }
+                    // 2: Tasks & Checklists
+                    TasksView {
+                        id: tasksView
+                        activeTab: mainWindow.currentTab === 2
                     }
 
                     // 3: Timers
@@ -274,18 +279,10 @@ ApplicationWindow {
                         activeTab: mainWindow.currentTab === 3
                     }
 
-                    // 4: Reminders (Phase 3)
-                    Rectangle {
-                        color: theme.cardBackground
-                        radius: Math.min(8, theme.radius)
-                        border.color: theme.border
-                        border.width: 1
-                        Text {
-                            anchors.centerIn: parent
-                            text: qsTr("Quick Reminders")
-                            color: theme.muted
-                            font.pixelSize: Style.fs(16)
-                        }
+                    // 4: Reminders
+                    RemindersView {
+                        id: remindersView
+                        activeTab: mainWindow.currentTab === 4
                     }
 
                     // 5: Sync & Settings (Phase 4)
