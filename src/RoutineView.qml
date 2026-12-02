@@ -102,55 +102,67 @@ Item {
                 anchors.margins: Style.padBase()
                 spacing: Style.padSM()
 
-                RowLayout {
+                ColumnLayout {
                     Layout.fillWidth: true
-                    spacing: Style.padMD()
+                    spacing: Style.padSM()
 
-                    ColumnLayout {
-                        spacing: Style.padXXS()
-                        Text {
-                            text: qsTr("Daily Routine — %1").arg(routine.todayLabel)
-                            color: theme.foreground
-                            font.pixelSize: Style.fs(18)
-                            font.bold: true
+                    RowLayout {
+                        Layout.fillWidth: true
+                        spacing: Style.padMD()
+
+                        ColumnLayout {
+                            Layout.fillWidth: true
+                            spacing: Style.padXXS()
+                            Text {
+                                Layout.fillWidth: true
+                                text: qsTr("Daily Routine — %1").arg(routine.todayLabel)
+                                color: theme.foreground
+                                font.pixelSize: Style.fs(18)
+                                font.bold: true
+                                elide: Text.ElideRight
+                            }
+                            Text {
+                                Layout.fillWidth: true
+                                text: qsTr("%1 done · %2 skipped · %3 left")
+                                    .arg(routine.doneCount)
+                                    .arg(routine.skipCount)
+                                    .arg(routine.todoCount)
+                                color: theme.muted
+                                font.pixelSize: Style.fs(13)
+                            }
                         }
-                        Text {
-                            text: qsTr("%1 done · %2 skipped · %3 left")
-                                .arg(routine.doneCount)
-                                .arg(routine.skipCount)
-                                .arg(routine.todoCount)
-                            color: theme.muted
-                            font.pixelSize: Style.fs(13)
+                    }
+
+                    Flow {
+                        Layout.fillWidth: true
+                        spacing: Style.padXS()
+
+                        AccentButton {
+                            text: qsTr("Add (A)")
+                            onClicked: root.openAddDialog()
                         }
-                    }
-
-                    Item { Layout.fillWidth: true }
-
-                    AccentButton {
-                        text: qsTr("Add (A)")
-                        onClicked: root.openAddDialog()
-                    }
-                    FlatButton {
-                        text: qsTr("Pomodoro (P)")
-                        enabled: routine.todoCount > 0
-                        onClicked: root.openPomodoroSelected()
-                    }
-                    FlatButton {
-                        text: qsTr("Undo (Z)")
-                        enabled: routine.doneCount > 0 || routine.skipCount > 0
-                        onClicked: undoDialog.open()
-                    }
-                    FlatButton {
-                        text: qsTr("Reorder (R)")
-                        onClicked: reorderDialog.open()
-                    }
-                    FlatButton {
-                        text: qsTr("Streaks (T)")
-                        onClicked: { routine.refreshAnalytics(); analyticsDialog.open(); }
-                    }
-                    FlatButton {
-                        text: qsTr("History (H)")
-                        onClicked: { routine.refreshAnalytics(); historyDialog.open(); }
+                        FlatButton {
+                            text: qsTr("Pomodoro (P)")
+                            enabled: routine.todoCount > 0
+                            onClicked: root.openPomodoroSelected()
+                        }
+                        FlatButton {
+                            text: qsTr("Undo (Z)")
+                            enabled: routine.doneCount > 0 || routine.skipCount > 0
+                            onClicked: undoDialog.open()
+                        }
+                        FlatButton {
+                            text: qsTr("Reorder (R)")
+                            onClicked: reorderDialog.open()
+                        }
+                        FlatButton {
+                            text: qsTr("Streaks (T)")
+                            onClicked: { routine.refreshAnalytics(); analyticsDialog.open(); }
+                        }
+                        FlatButton {
+                            text: qsTr("History (H)")
+                            onClicked: { routine.refreshAnalytics(); historyDialog.open(); }
+                        }
                     }
                 }
 
@@ -206,8 +218,9 @@ Item {
                     anchors.margins: Style.padBase()
                     spacing: Style.padSM()
 
-                    RowLayout {
+                    ColumnLayout {
                         Layout.fillWidth: true
+                        spacing: Style.padXS()
                         Text {
                             text: qsTr("Remaining Today (%1)").arg(routine.todoCount)
                             color: theme.foreground
@@ -215,26 +228,30 @@ Item {
                             font.bold: true
                             Layout.fillWidth: true
                         }
-                        FlatButton {
-                            text: qsTr("Done (Space)")
-                            enabled: routine.todoCount > 0
-                            onClicked: root.primaryAction()
-                        }
-                        FlatButton {
-                            text: qsTr("Skip (S)")
-                            enabled: routine.todoCount > 0
-                            onClicked: routine.skipTask(root.selectedIndex)
-                        }
-                        FlatButton {
-                            text: qsTr("Edit (E)")
-                            enabled: routine.todoCount > 0
-                            onClicked: root.openEditSelected()
-                        }
-                        FlatButton {
-                            text: qsTr("Delete (X)")
-                            danger: true
-                            enabled: routine.todoCount > 0
-                            onClicked: root.openDeleteSelected()
+                        Flow {
+                            Layout.fillWidth: true
+                            spacing: Style.padXS()
+                            FlatButton {
+                                text: qsTr("Done (Space)")
+                                enabled: routine.todoCount > 0
+                                onClicked: root.primaryAction()
+                            }
+                            FlatButton {
+                                text: qsTr("Skip (S)")
+                                enabled: routine.todoCount > 0
+                                onClicked: routine.skipTask(root.selectedIndex)
+                            }
+                            FlatButton {
+                                text: qsTr("Edit (E)")
+                                enabled: routine.todoCount > 0
+                                onClicked: root.openEditSelected()
+                            }
+                            FlatButton {
+                                text: qsTr("Delete (X)")
+                                danger: true
+                                enabled: routine.todoCount > 0
+                                onClicked: root.openDeleteSelected()
+                            }
                         }
                     }
 
@@ -333,6 +350,7 @@ Item {
                     ListView {
                         Layout.fillWidth: true
                         Layout.fillHeight: true
+                        Layout.minimumHeight: Style.dp(72)
                         clip: true
                         spacing: Style.padXS()
                         model: routine.doneTasks
@@ -387,7 +405,9 @@ Item {
 
                     ListView {
                         Layout.fillWidth: true
-                        Layout.preferredHeight: Style.dp(150)
+                        Layout.fillHeight: true
+                        Layout.maximumHeight: Style.dp(150)
+                        Layout.minimumHeight: Style.dp(56)
                         clip: true
                         spacing: Style.padXS()
                         model: routine.skipTasks

@@ -10,6 +10,12 @@ Button {
     implicitHeight: Style.dp(36)
     leftPadding: Style.dp(18)
     rightPadding: Style.dp(18)
+    topPadding: 0
+    bottomPadding: 0
+    leftInset: 0
+    rightInset: 0
+    topInset: 0
+    bottomInset: 0
     font.pixelSize: Style.fs(14)
     font.bold: true
 

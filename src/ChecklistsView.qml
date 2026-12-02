@@ -124,7 +124,7 @@ Item {
                             }
 
                             FlatButton {
-                                text: "✕"
+                                text: "×"
                                 danger: true
                                 Accessible.name: qsTr("Delete active checklist")
                                 implicitWidth: Style.dp(30)
@@ -209,7 +209,7 @@ Item {
                             }
 
                             FlatButton {
-                                text: "✕"
+                                text: "×"
                                 danger: true
                                 Accessible.name: qsTr("Delete template")
                                 implicitWidth: Style.dp(26)
@@ -349,7 +349,7 @@ Item {
                             }
 
                             FlatButton {
-                                text: "✕"
+                                text: "×"
                                 danger: true
                                 Accessible.name: qsTr("Remove checklist item")
                                 implicitWidth: Style.dp(28)

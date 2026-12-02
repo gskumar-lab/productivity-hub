@@ -53,7 +53,7 @@ QString RoutineModel::todayLabel() const
 {
     const QDate d = m_activeDate.isValid() ? m_activeDate : QDate::currentDate();
     return QStringLiteral("%1 (%2)").arg(d.toString(QStringLiteral("yyyy-MM-dd")),
-                                         QLocale::c().toString(d, QStringLiteral("ddd")));
+                                         QLocale().toString(d, QStringLiteral("ddd")));
 }
 
 int RoutineModel::progressPercent() const

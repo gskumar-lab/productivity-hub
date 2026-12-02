@@ -329,6 +329,7 @@ Item {
                                     Layout.fillWidth: true
                                     spacing: 0
                                     Text {
+                                        Layout.fillWidth: true
                                         text: modelData.name
                                         color: theme.foreground
                                         font.pixelSize: Style.fs(13)
@@ -336,6 +337,7 @@ Item {
                                         elide: Text.ElideRight
                                     }
                                     Text {
+                                        Layout.fillWidth: true
                                         text: modelData.formatted
                                         color: theme.muted
                                         font.pixelSize: Style.fs(11)
@@ -349,7 +351,7 @@ Item {
                                 }
 
                                 FlatButton {
-                                    text: "✕"
+                                    text: "×"
                                     danger: true
                                     Accessible.name: qsTr("Delete preset")
                                     implicitWidth: Style.dp(30)

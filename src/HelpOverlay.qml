@@ -87,7 +87,7 @@ Item {
                 }
 
                 FlatButton {
-                    text: "✕"
+                    text: "×"
                     Accessible.name: qsTr("Close shortcuts")
                     implicitWidth: Style.dp(34)
                     implicitHeight: Style.dp(30)

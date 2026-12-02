@@ -249,18 +249,21 @@ ApplicationWindow {
             anchors.fill: parent
             spacing: 0
 
-            // Top workspace bar
+            // Top workspace bar (content-aware height so zoom + long translations never clip)
             Rectangle {
                 Layout.fillWidth: true
-                height: Style.dp(56)
+                implicitHeight: topBarRow.implicitHeight + Style.padSM() * 2
                 color: theme.darkBackground
                 border.color: theme.border
                 border.width: 1
 
                 RowLayout {
+                    id: topBarRow
                     anchors.fill: parent
                     anchors.leftMargin: Style.padLG()
                     anchors.rightMargin: Style.padLG()
+                    anchors.topMargin: Style.padSM()
+                    anchors.bottomMargin: Style.padSM()
                     spacing: Style.padSM()
 
                     Text {
@@ -268,27 +271,32 @@ ApplicationWindow {
                         color: theme.foreground
                         font.pixelSize: Style.fs(16)
                         font.bold: true
-                        Layout.rightMargin: Style.padMD()
+                        Layout.rightMargin: Style.padSM()
                     }
 
-                    Repeater {
-                        model: [
-                            qsTr("1 Notes"),
-                            qsTr("2 Routine"),
-                            qsTr("3 Tasks"),
-                            qsTr("4 Timers"),
-                            qsTr("5 Reminders"),
-                            qsTr("6 Settings")
-                        ]
+                    Flow {
+                        Layout.fillWidth: true
+                        spacing: Style.padXS()
 
-                        delegate: ChoiceButton {
-                            text: modelData
-                            active: mainWindow.currentTab === index
-                            onClicked: mainWindow.switchTab(index)
+                        Repeater {
+                            model: [
+                                qsTr("1 Notes"),
+                                qsTr("2 Routine"),
+                                qsTr("3 Tasks"),
+                                qsTr("4 Timers"),
+                                qsTr("5 Reminders"),
+                                qsTr("6 Settings")
+                            ]
+
+                            delegate: ChoiceButton {
+                                leftPadding: Style.dp(12)
+                                rightPadding: Style.dp(12)
+                                text: modelData
+                                active: mainWindow.currentTab === index
+                                onClicked: mainWindow.switchTab(index)
+                            }
                         }
                     }
-
-                    Item { Layout.fillWidth: true }
 
                     FlatButton {
                         text: "?"

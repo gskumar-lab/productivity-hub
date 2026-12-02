@@ -613,7 +613,7 @@ Item {
                                 }
                             }
                             FlatButton {
-                                text: "✕"
+                                text: "×"
                                 danger: true
                                 Accessible.name: qsTr("Delete quick note")
                                 implicitWidth: Style.dp(28)

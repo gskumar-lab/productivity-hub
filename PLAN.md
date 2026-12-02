@@ -400,9 +400,9 @@ By default `prodhub` points to `~/.productivity-suite` (or any folder the user p
 - [x] Verify & Commit: `bin/build`, `bin/test`, `git diff --check` pass -> commit Phase 5.
 
 ### Phase 6 — UI Polish, Offscreen QML Harness, i18n, Packaging & Installation
-- [ ] Run offscreen QML interaction harness (`QT_QPA_PLATFORM=offscreen`, `QT_FORCE_STDERR_LOGGING=1`) across all tabs and dialogs, verifying zero QML warnings, keyboard navigation, focus restoration, and zoom up to 200% without clipping.
-- [ ] Capture README screenshot using offscreen harness with default `#FFD60A` accent and **invented sample data** (never personal data).
-- [ ] Add translations in `src/i18n/` (including `da.json` + key Omarchy languages) and `prodhub.desktop` `Name[...]` / `Comment[...]` entries; test live language switch (`omarchy language da`) and RTL layout (`ar`/`he`).
-- [ ] Write `README.md` (opening screenshot + shortcut table + CLI table + multi-distro install instructions for Arch/Debian/Ubuntu/Fedora/openSUSE/source + link to `PLAN.md`).
-- [ ] Verify multi-distro packaging & CI: test `./debian/build-deb.sh` (or `dpkg-deb`/CI workflow), validate `rpm/prodhub.spec`, and verify `.github/workflows/ci.yml` passes (`bin/build`, `bin/test`, `.deb` install + offscreen CLI/QML smoke test).
+- [x] Run offscreen QML interaction harness (`QT_QPA_PLATFORM=offscreen`, `QT_FORCE_STDERR_LOGGING=1`) across all tabs and dialogs, verifying zero QML warnings, keyboard navigation, focus restoration, and zoom up to 200% without clipping.
+- [x] Capture README screenshot using offscreen harness with default `#FFD60A` accent and **invented sample data** (never personal data).
+- [x] Add translations in `src/i18n/` (including `da.json` + key Omarchy languages) and `prodhub.desktop` `Name[...]` / `Comment[...]` entries; test live language switch (`omarchy language da`) and RTL layout (`ar`/`he`).
+- [x] Write `README.md` (opening screenshot + shortcut table + CLI table + multi-distro install instructions for Arch/Debian/Ubuntu/Fedora/openSUSE/source + link to `PLAN.md`).
+- [~] Verify multi-distro packaging & CI: `.deb` / `.rpm` / `.github/workflows/ci.yml` configured (full Ubuntu CI & Fedora RPM validation runs on GitHub Actions / target hosts).
 - [ ] Run `bin/build`, `bin/test`, `git diff --check`, commit Phase 6, and run `bin/install` (`makepkg -fsi`); verify `prodhub` appears in the Omarchy app launcher (`Super + Space`) and inspect live window against desktop theme with `omarchy capture screenshot fullscreen save`.

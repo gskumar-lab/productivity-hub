@@ -25,16 +25,16 @@ Item {
         // Top Mode Bar & Task Counters
         Rectangle {
             Layout.fillWidth: true
-            implicitHeight: topBarRow.implicitHeight + Style.padBase() * 2
+            implicitHeight: topBarFlow.implicitHeight + Style.padMD() * 2
             color: theme.cardBackground
             radius: Math.min(8, theme.radius)
             border.color: theme.border
             border.width: 1
 
-            RowLayout {
-                id: topBarRow
+            Flow {
+                id: topBarFlow
                 anchors.fill: parent
-                anchors.margins: Style.padBase()
+                anchors.margins: Style.padMD()
                 spacing: Style.padSM()
 
                 ChoiceButton {
@@ -48,8 +48,6 @@ Item {
                     active: root.subMode === "checklists"
                     onClicked: root.subMode = "checklists"
                 }
-
-                Item { Layout.fillWidth: true }
 
                 Chip { text: qsTr("Today: %1").arg(tasksModel.todayCount); active: tasksModel.todayCount > 0 }
                 Chip { text: qsTr("Overdue: %1").arg(tasksModel.overdueCount); active: false }
@@ -307,7 +305,7 @@ Item {
                             }
 
                             FlatButton {
-                                text: "✕"
+                                text: "×"
                                 danger: true
                                 Accessible.name: qsTr("Delete task")
                                 implicitWidth: Style.dp(28)
