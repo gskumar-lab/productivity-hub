@@ -1,0 +1,13 @@
+/build/
+/pkgbuild/pkg/
+/pkgbuild/src/
+/debian/prodhub/
+/debian/.debhelper/
+/debian/files
+/debian/*.substvars
+/debian/debhelper-build-stamp
+*.pkg.tar.*
+*.deb
+*.rpm
+*.pro.user
+.qmake.stash

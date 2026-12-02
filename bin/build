@@ -1,0 +1,33 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+PROJECT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+BUILD_DIR="$PROJECT_DIR/build"
+
+find_qmake6() {
+    for cmd in qmake6 qmake-qt6 /usr/lib/qt6/bin/qmake /usr/lib64/qt6/bin/qmake; do
+        if command -v "$cmd" >/dev/null 2>&1; then
+            command -v "$cmd"
+            return 0
+        elif [ -x "$cmd" ]; then
+            echo "$cmd"
+            return 0
+        fi
+    done
+    return 1
+}
+
+QMAKE_BIN="$(find_qmake6)" || {
+    echo "Error: qmake6 not found. Install Qt 6 development packages (qt6-base qt6-declarative on Arch, qt6-base-dev qt6-declarative-dev qmake6 on Debian/Ubuntu, or qt6-qtbase-devel qt6-qtdeclarative-devel on Fedora)." >&2
+    exit 1
+}
+
+mkdir -p "$BUILD_DIR"
+cd "$BUILD_DIR"
+
+rm -f "$BUILD_DIR/.qmake.stash"
+
+"$QMAKE_BIN" "$PROJECT_DIR/prodhub.pro"
+make -j"$(nproc)"
+
+echo "Built $BUILD_DIR/prodhub"

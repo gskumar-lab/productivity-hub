@@ -1,0 +1,123 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+PROJECT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+PKG_VER="0.1.0"
+
+distro=""
+distro_like=""
+if [ -f /etc/os-release ]; then
+    . /etc/os-release
+    distro="${ID:-}"
+    distro_like="${ID_LIKE:-}"
+fi
+
+if [[ "$distro" == *"arch"* || "$distro_like" == *"arch"* || -f /etc/arch-release ]] && command -v makepkg >/dev/null 2>&1; then
+    echo "==> Arch-based distribution detected. Installing via makepkg..."
+    cd "$PROJECT_DIR/pkgbuild"
+    exec makepkg -fsi "$@"
+elif [[ "$distro" =~ ^(debian|ubuntu|linuxmint|pop|elementary|zorin|kali|neon)$ || "$distro_like" =~ (debian|ubuntu) || -f /etc/debian_version ]] && command -v dpkg-deb >/dev/null 2>&1; then
+    echo "==> Debian/Ubuntu-based distribution detected."
+    DEB_DEPS=(
+        g++
+        make
+        qmake6
+        qt6-base-dev
+        qt6-declarative-dev
+        qml6-module-qtquick
+        qml6-module-qtquick-window
+        qml6-module-qtquick-controls
+        qml6-module-qtquick-layouts
+        qml6-module-qtquick-templates
+        qml6-module-qtqml-models
+        qml6-module-qtqml-workerscript
+        libxkbcommon-dev
+        git
+    )
+    MISSING_DEPS=()
+    for pkg in "${DEB_DEPS[@]}"; do
+        if ! dpkg-query -W -f='${Status}' "$pkg" 2>/dev/null | grep -q "install ok installed"; then
+            MISSING_DEPS+=("$pkg")
+        fi
+    done
+    if [ "${#MISSING_DEPS[@]}" -gt 0 ]; then
+        echo "==> Installing missing dependencies: ${MISSING_DEPS[*]}"
+        sudo apt-get update
+        sudo apt-get install -y "${MISSING_DEPS[@]}"
+    fi
+
+    "$PROJECT_DIR/debian/build-deb.sh"
+    ARCH=$(dpkg --print-architecture 2>/dev/null || uname -m)
+    if [ "$ARCH" = "x86_64" ]; then ARCH="amd64"; fi
+    DEB_FILE="$PROJECT_DIR/build/prodhub_${PKG_VER}_${ARCH}.deb"
+    if [ -f "$DEB_FILE" ]; then
+        if command -v apt >/dev/null 2>&1; then
+            sudo apt install -y --no-install-recommends --reinstall "$DEB_FILE"
+        else
+            sudo dpkg -i "$DEB_FILE"
+        fi
+    fi
+elif [[ "$distro" =~ ^(fedora|rhel|centos|rocky|almalinux)$ || "$distro_like" =~ (fedora|rhel) || -f /etc/fedora-release || -f /etc/redhat-release ]] && command -v dnf >/dev/null 2>&1; then
+    echo "==> Fedora/RHEL-based distribution detected."
+    RPM_DEPS=(
+        gcc-c++
+        make
+        rpm-build
+        qt6-qtbase-devel
+        qt6-qtdeclarative-devel
+        git
+    )
+    MISSING_DEPS=()
+    for pkg in "${RPM_DEPS[@]}"; do
+        if ! rpm -q "$pkg" >/dev/null 2>&1; then
+            MISSING_DEPS+=("$pkg")
+        fi
+    done
+    if [ "${#MISSING_DEPS[@]}" -gt 0 ]; then
+        sudo dnf install -y "${MISSING_DEPS[@]}"
+    fi
+
+    "$PROJECT_DIR/rpm/build-rpm.sh"
+    RPM_FILE=$(find "$PROJECT_DIR/build/rpmbuild/RPMS" -name "*.rpm" 2>/dev/null | head -n 1)
+    if [ -n "$RPM_FILE" ]; then
+        sudo dnf install -y "$RPM_FILE"
+    fi
+elif [[ "$distro" == *"suse"* || "$distro_like" == *"suse"* || -f /etc/SuSE-release ]] && command -v zypper >/dev/null 2>&1; then
+    echo "==> openSUSE-based distribution detected."
+    SUSE_DEPS=(
+        gcc-c++
+        make
+        rpm-build
+        qt6-base-devel
+        qt6-declarative-devel
+        git
+    )
+    MISSING_DEPS=()
+    for pkg in "${SUSE_DEPS[@]}"; do
+        if ! rpm -q "$pkg" >/dev/null 2>&1; then
+            MISSING_DEPS+=("$pkg")
+        fi
+    done
+    if [ "${#MISSING_DEPS[@]}" -gt 0 ]; then
+        sudo zypper install -y "${MISSING_DEPS[@]}"
+    fi
+
+    "$PROJECT_DIR/rpm/build-rpm.sh"
+    RPM_FILE=$(find "$PROJECT_DIR/build/rpmbuild/RPMS" -name "*.rpm" 2>/dev/null | head -n 1)
+    if [ -n "$RPM_FILE" ]; then
+        sudo zypper install -y --allow-unsigned-rpm "$RPM_FILE"
+    fi
+else
+    echo "==> Installing prodhub into /usr/local..."
+    "$PROJECT_DIR/bin/build"
+    sudo install -Dm755 "$PROJECT_DIR/build/prodhub" /usr/local/bin/prodhub
+    sudo install -Dm644 "$PROJECT_DIR/LICENSE" /usr/local/share/licenses/prodhub/LICENSE
+    sudo install -Dm644 "$PROJECT_DIR/pkgbuild/prodhub.desktop" /usr/local/share/applications/prodhub.desktop
+    sudo install -Dm644 "$PROJECT_DIR/pkgbuild/prodhub.svg" /usr/local/share/icons/hicolor/scalable/apps/prodhub.svg
+    if command -v update-desktop-database >/dev/null 2>&1; then
+        sudo update-desktop-database /usr/local/share/applications 2>/dev/null || true
+    fi
+    if command -v gtk-update-icon-cache >/dev/null 2>&1; then
+        sudo gtk-update-icon-cache -f -t /usr/local/share/icons/hicolor 2>/dev/null || true
+    fi
+fi

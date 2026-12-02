@@ -1,0 +1,17 @@
+<RCC>
+    <qresource prefix="/">
+        <file alias="Main.qml">Main.qml</file>
+        <file alias="Style.js">Style.js</file>
+        <file alias="AccentButton.qml">AccentButton.qml</file>
+        <file alias="FlatButton.qml">FlatButton.qml</file>
+        <file alias="ChoiceButton.qml">ChoiceButton.qml</file>
+        <file alias="Chip.qml">Chip.qml</file>
+        <file alias="Field.qml">Field.qml</file>
+        <file alias="NotesField.qml">NotesField.qml</file>
+        <file alias="ConfirmDialog.qml">ConfirmDialog.qml</file>
+        <file alias="HelpOverlay.qml">HelpOverlay.qml</file>
+        <file alias="NotificationBanner.qml">NotificationBanner.qml</file>
+        <file alias="i18n/en.json">i18n/en.json</file>
+        <file alias="i18n/da.json">i18n/da.json</file>
+    </qresource>
+</RCC>

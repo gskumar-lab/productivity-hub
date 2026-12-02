@@ -1,0 +1,5 @@
+{
+  "%n tasks": { "one": "%n task", "other": "%n tasks" },
+  "%n notes": { "one": "%n note", "other": "%n notes" },
+  "%n reminders": { "one": "%n reminder", "other": "%n reminders" }
+}
