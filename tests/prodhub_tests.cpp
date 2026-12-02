@@ -1,9 +1,14 @@
 #include <QDir>
 #include <QFile>
+#include <QLockFile>
+#include <QProcess>
 #include <QStandardPaths>
 #include <QTemporaryDir>
 #include <QtTest>
 
+#include "corepaths.h"
+#include "gitsync.h"
+#include "notifier.h"
 #include "settings.h"
 #include "theme.h"
 #include "translator.h"
@@ -104,7 +109,121 @@ private slots:
         }
     }
 
+    void corePathsPrecedenceAndSwitching()
+    {
+        QTemporaryDir dir1;
+        QTemporaryDir dir2;
+        const QString appName = QStringLiteral("prodhub-paths-test-%1").arg(QCoreApplication::applicationPid());
+        Settings settings(appName);
+        settings.setDataDir(dir1.path());
+
+        CorePaths paths(&settings);
+        QCOMPARE(paths.suiteRoot(), QDir::cleanPath(dir1.path()));
+        QVERIFY(QFileInfo::exists(paths.notesDir()));
+        QVERIFY(QFileInfo::exists(paths.routineDir()));
+        QVERIFY(QFileInfo::exists(paths.activeChecklistsDir()));
+        QVERIFY(QFileInfo::exists(paths.timersDir()));
+        QVERIFY(QFileInfo::exists(paths.remindersDir()));
+
+        QCOMPARE(paths.autosyncEnabled(), false);
+        QVERIFY(paths.toggleAutosync());
+        QCOMPARE(paths.autosyncEnabled(), true);
+        QVERIFY(paths.toggleAutosync());
+        QCOMPARE(paths.autosyncEnabled(), false);
+
+        QString err;
+        QVERIFY(paths.setDataRoot(dir2.path(), &err));
+        QCOMPARE(paths.suiteRoot(), QDir::cleanPath(dir2.path()));
+        QCOMPARE(settings.dataDir(), QDir::cleanPath(dir2.path()));
+        QVERIFY(CorePaths::writeFileAtomically(paths.todoFile(), "(A) Test task\n", &err));
+        QVERIFY(QFileInfo::exists(paths.todoFile()));
+
+        paths.logEvent(QStringLiteral("Test event"));
+        QFile logFile(paths.hubLogFile());
+        QVERIFY(logFile.open(QIODevice::ReadOnly));
+        QVERIFY(QString::fromUtf8(logFile.readAll()).contains(QStringLiteral("Test event")));
+    }
+
+    void notifierCrontabHelpers()
+    {
+        const QString base = QStringLiteral("0 * * * * /usr/bin/echo keep\n");
+        QCOMPARE(Notifier::hasCronTag(base, Notifier::kMasterCronTag), false);
+
+        bool added = false;
+        const QString withMaster = Notifier::toggleCronTagInText(
+            base, Notifier::kMasterCronTag,
+            QStringLiteral("0 */4 * * * /usr/bin/prodhub --notify --run"), &added);
+        QCOMPARE(added, true);
+        QCOMPARE(Notifier::hasCronTag(withMaster, Notifier::kMasterCronTag), true);
+        QVERIFY(withMaster.contains(QStringLiteral("/usr/bin/echo keep")));
+
+        bool removed = true;
+        const QString withoutMaster = Notifier::toggleCronTagInText(
+            withMaster, Notifier::kMasterCronTag, QString(), &removed);
+        QCOMPARE(removed, false);
+        QCOMPARE(Notifier::hasCronTag(withoutMaster, Notifier::kMasterCronTag), false);
+        QVERIFY(withoutMaster.contains(QStringLiteral("/usr/bin/echo keep")));
+    }
+
+    void gitSyncInitPushPullAndConflict()
+    {
+        QTemporaryDir rootDir;
+        const QString bareRemote = rootDir.filePath(QStringLiteral("remote.git"));
+        QVERIFY(runGit(rootDir.path(), {QStringLiteral("init"), QStringLiteral("--bare"), bareRemote}));
+
+        const QString suiteA = rootDir.filePath(QStringLiteral("suiteA"));
+        const QString suiteB = rootDir.filePath(QStringLiteral("suiteB"));
+        CorePaths pathsA(nullptr, suiteA);
+        CorePaths pathsB(nullptr, suiteB);
+
+        // Initial commit + push from A
+        writeFile(pathsA.todoFile(), "Task from A\n");
+        GitSync syncA(&pathsA);
+        syncA.setRemoteUrl(bareRemote, false);
+        QCOMPARE(syncA.syncBlocking(), 0);
+        QCOMPARE(syncA.hasRemote(), true);
+
+        // B pulls A's commit
+        GitSync syncB(&pathsB);
+        syncB.setRemoteUrl(bareRemote, false);
+        QCOMPARE(syncB.syncBlocking(), 0);
+        QFile todoB(pathsB.todoFile());
+        QVERIFY(todoB.open(QIODevice::ReadOnly));
+        QVERIFY(QString::fromUtf8(todoB.readAll()).contains(QStringLiteral("Task from A")));
+        todoB.close();
+
+        // Create divergence: B pushes an edit, A edits same file locally, then A auto-syncs (local wins)
+        writeFile(pathsB.todoFile(), "Remote edit from B\n");
+        QCOMPARE(syncB.syncBlocking(), 0);
+
+        writeFile(pathsA.todoFile(), "Local edit from A\n");
+        QVERIFY(pathsA.setAutosyncEnabled(true));
+        QSignalSpy finishedSpy(&syncA, &GitSync::finished);
+        syncA.autoSync();
+        QTRY_VERIFY_WITH_TIMEOUT(finishedSpy.count() >= 1, 10000);
+        QCOMPARE(finishedSpy.last().at(0).toBool(), true);
+
+        QFile todoA(pathsA.todoFile());
+        QVERIFY(todoA.open(QIODevice::ReadOnly));
+        QCOMPARE(QString::fromUtf8(todoA.readAll()), QStringLiteral("Local edit from A\n"));
+
+        // Lock contention test
+        QLockFile lock(pathsA.syncLockFile());
+        QVERIFY(lock.tryLock(0));
+        QCOMPARE(syncA.syncBlocking(), 0);
+        QVERIFY(syncA.logText().contains(QStringLiteral("sync.lock")));
+        lock.unlock();
+    }
+
 private:
+    static bool runGit(const QString &cwd, const QStringList &args)
+    {
+        QProcess p;
+        p.setWorkingDirectory(cwd);
+        p.start(QStringLiteral("git"), args);
+        return p.waitForFinished(10000) && p.exitCode() == 0;
+    }
+
     static void writeFile(const QString &path, const QByteArray &contents)
     {
         QFile file(path);

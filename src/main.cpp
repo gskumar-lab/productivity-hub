@@ -7,6 +7,8 @@
 #include <QQuickStyle>
 #include <QUrl>
 
+#include "corepaths.h"
+#include "gitsync.h"
 #include "settings.h"
 #include "theme.h"
 #include "translator.h"
@@ -25,6 +27,8 @@ int main(int argc, char *argv[])
     app.installTranslator(&translator);
 
     Settings settings;
+    CorePaths paths(&settings);
+    GitSync gitSync(&paths);
     Theme theme(QStringLiteral("prodhub"));
 
     QQmlApplicationEngine engine;
@@ -32,6 +36,8 @@ int main(int argc, char *argv[])
     engine.rootContext()->setContextProperty(QStringLiteral("translator"), &translator);
     engine.rootContext()->setContextProperty(QStringLiteral("theme"), &theme);
     engine.rootContext()->setContextProperty(QStringLiteral("settings"), &settings);
+    engine.rootContext()->setContextProperty(QStringLiteral("paths"), &paths);
+    engine.rootContext()->setContextProperty(QStringLiteral("gitSync"), &gitSync);
 
     engine.load(QUrl(QStringLiteral("qrc:/Main.qml")));
     if (engine.rootObjects().isEmpty())

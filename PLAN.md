@@ -343,11 +343,11 @@ By default `prodhub` points to `~/.productivity-suite` (or any folder the user p
 - [x] Verify & Commit: `bin/build`, `bin/test`, `git diff --check` pass -> commit Phase 0 on `main`.
 
 ### Phase 1 — Core Paths, Logging, Notifier, Crontab & Async Git Sync
-- [ ] Implement `CorePaths` (precedence: CLI `--data-dir` / test path -> env override -> `Settings::dataDir` -> `~/.productivity-suite`, live `setDataRoot()` reload signal, initializes subdirs safely, provides atomic write helper and `hub.log` append).
-- [ ] Implement `Notifier` (D-Bus `org.freedesktop.Notifications` with interactive actions + `notify-send` fallback, audio alert via `complete.oga`, crontab read/backup/toggle for master & task crons).
-- [ ] Implement `GitSync` (`QLockFile` on `state/sync.lock`, `QProcess` async fetch/commit/pull-rebase/push, conflict auto-resolution matching `core.sh` + interactive conflict UI support, `sync.log` streaming, missing-remote prompt flow, offline handling).
-- [ ] Add unit tests using `QTemporaryDir` + bare local Git remote for `CorePaths` precedence/switching, `GitSync` (init, commit, ahead/behind, rebase conflict resolution, lock contention), and `Notifier` time/crontab parsing.
-- [ ] Verify & Commit: `bin/build`, `bin/test`, `git diff --check` pass -> commit Phase 1.
+- [x] Implement `CorePaths` (precedence: CLI `--data-dir` / test path -> env override -> `Settings::dataDir` -> `~/.productivity-suite`, live `setDataRoot()` reload signal, initializes subdirs safely, provides atomic write helper and `hub.log` append).
+- [x] Implement `Notifier` (D-Bus `org.freedesktop.Notifications` with interactive actions + `notify-send` fallback, audio alert via `complete.oga`, crontab read/backup/toggle for master & task crons).
+- [x] Implement `GitSync` (`QLockFile` on `state/sync.lock`, `QProcess` async fetch/commit/pull-rebase/push, conflict auto-resolution matching `core.sh` + interactive conflict UI support, `sync.log` streaming, missing-remote prompt flow, offline handling).
+- [x] Add unit tests using `QTemporaryDir` + bare local Git remote for `CorePaths` precedence/switching, `GitSync` (init, commit, ahead/behind, rebase conflict resolution, lock contention), and `Notifier` time/crontab parsing.
+- [x] Verify & Commit: `bin/build`, `bin/test`, `git diff --check` pass -> commit Phase 1.
 
 ### Phase 2 — Routine Engine & Timers Engine
 - [ ] Implement `RoutineModel`:
