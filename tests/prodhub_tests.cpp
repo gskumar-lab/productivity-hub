@@ -7,7 +7,10 @@
 #include <QtTest>
 
 #include "corepaths.h"
+#include "filepicker.h"
 #include "gitsync.h"
+#include "hubbackend.h"
+#include "notesmodel.h"
 #include "notifier.h"
 #include "remindersmodel.h"
 #include "routinemodel.h"
@@ -382,6 +385,79 @@ private slots:
         QVERIFY(!QFileInfo::exists(paths.remindersDir() + QStringLiteral("/reminder_stale.job")));
     }
 
+    void notesVaultSearchTagsAndQuickNotes()
+    {
+        QCOMPARE(NotesModel::slugify(QStringLiteral("Café & DevOps Notes!")),
+                 QStringLiteral("cafe-devops-notes"));
+        QCOMPARE(NotesModel::stripQuickNoteTimestamp(QStringLiteral("2026-12-02 21:00:00 - Buy milk")),
+                 QStringLiteral("Buy milk"));
+
+        QTemporaryDir dir;
+        CorePaths paths(nullptr, dir.path());
+        NotesModel notes(&paths);
+
+        QVERIFY(notes.createNote(QStringLiteral("Arch Setup Guide"), QStringLiteral("Arch notes")));
+        QCOMPARE(notes.notes().size(), 1);
+        QCOMPARE(notes.currentNotePath(), QStringLiteral("Arch notes/arch-setup-guide.md"));
+        QVERIFY(notes.saveCurrentNote(QStringLiteral("# Arch Setup Guide\n\nTags: #linux #arch\nUse systemctl.")));
+
+        notes.setSearchQuery(QStringLiteral("systemctl"));
+        QCOMPARE(notes.searchResults().size(), 1);
+        QCOMPARE(notes.searchResults().first().toMap().value(QStringLiteral("line")).toInt(), 4);
+
+        QCOMPARE(notes.tags().size(), 2);
+        notes.setSelectedTag(QStringLiteral("#linux"));
+        QCOMPARE(notes.tagFilteredNotes().size(), 1);
+
+        QVERIFY(notes.addQuickNote(QStringLiteral("Call plumber")));
+        QCOMPARE(notes.quickNotes().size(), 1);
+        const QString raw = notes.quickNotes().first().toMap().value(QStringLiteral("raw")).toString();
+        QVERIFY(notes.editQuickNote(raw, QStringLiteral("Call electrician")));
+        QCOMPARE(notes.quickNotes().first().toMap().value(QStringLiteral("text")).toString(),
+                 QStringLiteral("Call electrician"));
+        const QString updatedRaw = notes.quickNotes().first().toMap().value(QStringLiteral("raw")).toString();
+        QVERIFY(notes.deleteQuickNote(updatedRaw));
+        QCOMPARE(notes.quickNotes().size(), 0);
+
+        QVERIFY(notes.deleteNote(QStringLiteral("Arch notes/arch-setup-guide.md")));
+        QCOMPARE(notes.notes().size(), 0);
+    }
+
+    void liveDataFolderSwitchReloadsAllModels()
+    {
+        QTemporaryDir dirA;
+        QTemporaryDir dirB;
+        writeFile(dirA.path() + QStringLiteral("/data/routine/master.txt"), "Task A\n");
+        writeFile(dirB.path() + QStringLiteral("/data/routine/master.txt"), "Task B\n");
+
+        const QString appName = QStringLiteral("prodhub-switch-test-%1").arg(QCoreApplication::applicationPid());
+        Settings settings(appName);
+        settings.setDataDir(dirA.path());
+
+        CorePaths paths(&settings);
+        GitSync gitSync(&paths);
+        RoutineModel routine(&paths, &gitSync);
+        TasksModel tasks(&paths, &gitSync);
+        TimersModel timers(&paths, &gitSync);
+        RemindersModel reminders(&paths);
+        NotesModel notes(&paths, &gitSync);
+
+        class FakePicker : public FilePicker {
+        public:
+            QString folder;
+            void saveFile(const QString &, const QString &, Callback cb) override { cb(false, {}, {}); }
+            void openDirectory(const QString &, const QString &, Callback cb) override { cb(true, folder, {}); }
+        } picker;
+        picker.folder = dirB.path();
+
+        HubBackend hub(&paths, &gitSync, &picker, &routine, &tasks, &reminders);
+        QCOMPARE(routine.todoTasks(), QStringList{QStringLiteral("Task A")});
+
+        hub.browseDataFolder();
+        QCOMPARE(paths.suiteRoot(), QDir::cleanPath(dirB.path()));
+        QCOMPARE(routine.todoTasks(), QStringList{QStringLiteral("Task B")});
+    }
+
 private:
     static bool runGit(const QString &cwd, const QStringList &args)
     {
@@ -393,6 +469,7 @@ private:
 
     static void writeFile(const QString &path, const QByteArray &contents)
     {
+        QDir().mkpath(QFileInfo(path).absolutePath());
         QFile file(path);
         QVERIFY(file.open(QIODevice::WriteOnly));
         QCOMPARE(file.write(contents), contents.size());

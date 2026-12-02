@@ -28,7 +28,9 @@ ApplicationWindow {
         return item instanceof TextInput || item instanceof TextEdit;
     }
     readonly property bool modalDialogOpen: helpVisible || confirmDialog.visible
+                                          || quickNotePopup.visible
                                           || routineView.modalOpen || tasksView.modalOpen
+                                          || notesView.modalOpen
     readonly property bool shortcutBlocked: textInputFocused || modalDialogOpen
 
     function switchTab(index) {
@@ -72,6 +74,24 @@ ApplicationWindow {
         target: reminders
         function onNotice(msg) { toast.show(msg, 2500, false); }
         function onErrorOccurred(msg) { toast.show(msg, 4000, true); }
+    }
+
+    Connections {
+        target: notesModel
+        function onNotice(msg) { toast.show(msg, 2500, false); }
+        function onErrorOccurred(msg) { toast.show(msg, 4000, true); }
+    }
+
+    Connections {
+        target: hub
+        function onNotice(msg) { toast.show(msg, 2500, false); }
+        function onErrorOccurred(msg) { toast.show(msg, 4000, true); }
+    }
+
+    Shortcut {
+        sequence: "Ctrl+Shift+N"
+        context: Qt.ApplicationShortcut
+        onActivated: quickNotePopup.openCapture()
     }
 
     Shortcut {
@@ -247,18 +267,10 @@ ApplicationWindow {
                     anchors.margins: Style.padLG()
                     currentIndex: mainWindow.currentTab
 
-                    // 0: Notes (Phase 4)
-                    Rectangle {
-                        color: theme.cardBackground
-                        radius: Math.min(8, theme.radius)
-                        border.color: theme.border
-                        border.width: 1
-                        Text {
-                            anchors.centerIn: parent
-                            text: qsTr("Notes & Quick Notes")
-                            color: theme.muted
-                            font.pixelSize: Style.fs(16)
-                        }
+                    // 0: Notes
+                    NotesView {
+                        id: notesView
+                        activeTab: mainWindow.currentTab === 0
                     }
 
                     // 1: Routine
@@ -285,18 +297,10 @@ ApplicationWindow {
                         activeTab: mainWindow.currentTab === 4
                     }
 
-                    // 5: Sync & Settings (Phase 4)
-                    Rectangle {
-                        color: theme.cardBackground
-                        radius: Math.min(8, theme.radius)
-                        border.color: theme.border
-                        border.width: 1
-                        Text {
-                            anchors.centerIn: parent
-                            text: qsTr("Sync & Settings")
-                            color: theme.muted
-                            font.pixelSize: Style.fs(16)
-                        }
+                    // 5: Sync & Settings
+                    SyncOptionsView {
+                        id: syncOptionsView
+                        activeTab: mainWindow.currentTab === 5
                     }
                 }
             }
@@ -372,6 +376,10 @@ ApplicationWindow {
         ConfirmDialog {
             id: confirmDialog
             onConfirmed: Qt.quit()
+        }
+
+        QuickNoteDialog {
+            id: quickNotePopup
         }
     }
 }

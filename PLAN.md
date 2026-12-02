@@ -382,13 +382,13 @@ By default `prodhub` points to `~/.productivity-suite` (or any folder the user p
 - [x] Verify & Commit: `bin/build`, `bin/test`, `git diff --check` pass -> commit Phase 3.
 
 ### Phase 4 — Notes Vault, Quick Notes & Sync/Settings Views
-- [ ] Implement `NotesModel`:
+- [x] Implement `NotesModel`:
   - Recursive `.md` vault scanner, folder creation, slugifier (`slugify()`), note creation template (`# Title\n\nTags: \nDate: YYYY-MM-DD\n`)
   - Reader/Editor with Markdown preview, line-numbered full-text search across vault, `#tag` extractor & frequency counter, delete with confirmation, external `$EDITOR` launch + watcher
   - Quick Notes (`quick-notes.txt`) append, reverse search, clipboard copy (stripping timestamp), edit, delete
-- [ ] Build `NotesView.qml`, `QuickNoteDialog.qml`, and `SyncOptionsView.qml` (Data Folder picker via `PortalFilePicker` + live switch, Git status, remote setup, conflict actions, Force Sync, Autosync toggle, Master Cron toggle, `hub.log`/`sync.log` live tail).
-- [ ] Add unit tests for slugification, note creation/search/tag extraction, quick-notes parsing/deletion, and live data-folder switching across models.
-- [ ] Verify & Commit: `bin/build`, `bin/test`, `git diff --check` pass -> commit Phase 4.
+- [x] Build `NotesView.qml`, `QuickNoteDialog.qml`, and `SyncOptionsView.qml` (Data Folder picker via `PortalFilePicker` + live switch, Git status, remote setup, conflict actions, Force Sync, Autosync toggle, Master Cron toggle, `hub.log`/`sync.log` live tail).
+- [x] Add unit tests for slugification, note creation/search/tag extraction, quick-notes parsing/deletion, and live data-folder switching across models.
+- [x] Verify & Commit: `bin/build`, `bin/test`, `git diff --check` pass -> commit Phase 4.
 
 ### Phase 5 — Master CLI Router, Single-Instance D-Bus, Master Notify & Agent Skill
 - [ ] Implement `Cli` (`cli.{h,cpp}`) and `DBusActivation` (`dbusactivation.{h,cpp}`):

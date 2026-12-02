@@ -9,6 +9,8 @@ HEADERS += \
     ../src/corepaths.h \
     ../src/filepicker.h \
     ../src/gitsync.h \
+    ../src/hubbackend.h \
+    ../src/notesmodel.h \
     ../src/notifier.h \
     ../src/portalfilepicker.h \
     ../src/remindersmodel.h \
@@ -23,6 +25,8 @@ SOURCES += \
     prodhub_tests.cpp \
     ../src/corepaths.cpp \
     ../src/gitsync.cpp \
+    ../src/hubbackend.cpp \
+    ../src/notesmodel.cpp \
     ../src/notifier.cpp \
     ../src/portalfilepicker.cpp \
     ../src/remindersmodel.cpp \

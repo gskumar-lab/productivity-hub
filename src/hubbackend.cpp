@@ -1,0 +1,199 @@
+#include "hubbackend.h"
+#include "corepaths.h"
+#include "filepicker.h"
+#include "gitsync.h"
+#include "notifier.h"
+#include "remindersmodel.h"
+#include "routinemodel.h"
+#include "tasksmodel.h"
+
+#include <QCoreApplication>
+#include <QFile>
+
+HubBackend::HubBackend(CorePaths *paths, GitSync *gitSync, FilePicker *filePicker,
+                       RoutineModel *routine, TasksModel *tasks, RemindersModel *reminders,
+                       QObject *parent)
+    : QObject(parent),
+      m_paths(paths),
+      m_gitSync(gitSync),
+      m_filePicker(filePicker),
+      m_routine(routine),
+      m_tasks(tasks),
+      m_reminders(reminders)
+{
+    if (m_paths) {
+        connect(m_paths, &CorePaths::pathsChanged, this, &HubBackend::refreshLogs);
+        connect(m_paths, &CorePaths::logUpdated, this, &HubBackend::refreshLogs);
+        refreshLogs();
+    }
+    if (m_gitSync)
+        connect(m_gitSync, &GitSync::stateChanged, this, &HubBackend::refreshLogs);
+}
+
+bool HubBackend::masterCronEnabled() const
+{
+    return Notifier::isCronEnabled(Notifier::kMasterCronTag);
+}
+
+void HubBackend::browseDataFolder()
+{
+    if (!m_filePicker || !m_paths) {
+        emit errorOccurred(tr("Folder chooser is unavailable. Enter the path manually."));
+        return;
+    }
+
+    m_filePicker->openDirectory(
+        tr("Select Productivity Hub Data Folder"),
+        m_paths->suiteRoot(),
+        [this](bool accepted, const QString &path, const QString &error) {
+            if (!accepted) {
+                if (!error.isEmpty())
+                    emit errorOccurred(error);
+                return;
+            }
+            applyDataFolder(path);
+        });
+}
+
+bool HubBackend::applyDataFolder(const QString &path)
+{
+    if (!m_paths)
+        return false;
+    QString err;
+    if (!m_paths->setDataRoot(path, &err)) {
+        emit errorOccurred(err);
+        return false;
+    }
+    emit notice(tr("Data folder updated to %1").arg(m_paths->suiteRoot()));
+    return true;
+}
+
+bool HubBackend::toggleMasterCron()
+{
+    const QString exe = QCoreApplication::applicationFilePath();
+    const QString cronLine =
+        QStringLiteral("0 */4 * * * \"%1\" --notify --run %2").arg(exe, Notifier::kMasterCronTag);
+    bool enabledNow = false;
+    QString err;
+    if (!Notifier::toggleCron(Notifier::kMasterCronTag, cronLine, &enabledNow, &err)) {
+        emit errorOccurred(err);
+        return false;
+    }
+    emit cronChanged();
+    const QString msg = enabledNow ? tr("Master reminders enabled (every 4 hrs).")
+                                   : tr("Master reminders disabled.");
+    Notifier::send(tr("Master Reminders"), msg, QStringLiteral("normal"), 3000);
+    emit notice(msg);
+    return true;
+}
+
+void HubBackend::runMasterCheck(bool interactiveActions)
+{
+    if (m_paths)
+        m_paths->logEvent(QStringLiteral("prodhub: Dispatching master notifications."));
+
+    if (m_tasks) {
+        m_tasks->notifyReminders(QStringLiteral("overdue"), interactiveActions);
+        m_tasks->notifyReminders(QStringLiteral("today"), interactiveActions);
+    }
+    if (m_routine)
+        m_routine->notifyIfRemaining(interactiveActions);
+    if (m_reminders)
+        m_reminders->notifySummary(interactiveActions);
+
+    if (m_gitSync && m_paths && m_paths->autosyncEnabled()) {
+        m_paths->logEvent(QStringLiteral("prodhub: Initiating background autosync."));
+        m_gitSync->autoSync();
+    }
+    emit notice(tr("Master notification check completed."));
+}
+
+QString HubBackend::readTail(const QString &path, int maxBytes)
+{
+    QFile f(path);
+    if (!f.open(QIODevice::ReadOnly))
+        return {};
+    if (f.size() > maxBytes)
+        f.seek(f.size() - maxBytes);
+    return QString::fromUtf8(f.readAll());
+}
+
+void HubBackend::refreshLogs()
+{
+    if (!m_paths)
+        return;
+    m_hubLogText = readTail(m_paths->hubLogFile());
+    m_syncLogText = readTail(m_paths->syncLogFile());
+    emit logsChanged();
+}
+
+QString HubBackend::manualText(const QString &topic) const
+{
+    if (topic == QStringLiteral("notes")) {
+        return tr(
+            "Notes Vault & Quick Notes\n"
+            "=========================\n"
+            "• Markdown Vault: Store .md notes in nested folders under data/notes/.\n"
+            "• Create Note: Choose a title and existing or new folder; filenames are slugified.\n"
+            "• Full-Text Search: Search across every .md note and jump directly to matching lines.\n"
+            "• #Tag Browser: Indexes inline #tags by frequency across the vault.\n"
+            "• Quick Notes: Capture timestamped notes into quick-notes.txt and click to copy.\n\n"
+            "CLI Flags: prodhub -n | prodhub -q | prodhub --notes --search|--tags|--quick|--view-quick");
+    }
+    if (topic == QStringLiteral("timers")) {
+        return tr(
+            "Timers, Stopwatch & Pomodoro\n"
+            "============================\n"
+            "• Countdown: Accepts 10m, 1h30m, 45s, or bare minutes (e.g. 15 -> 15m).\n"
+            "• Stopwatch: Tracks elapsed HH:MM:SS with lap recording.\n"
+            "• Pomodoro: Classic 25m/5m or custom intervals with cycle counter.\n"
+            "• Presets: Saved as <name>|<seconds> in data/timers/presets.txt.\n"
+            "• Status Bar Integration: Updates /tmp/qtimer.status and state/timer.status.\n\n"
+            "CLI: prodhub -t countdown 15m | stopwatch | pomodoro 25m 5m | preset \"Tea (5m)\"");
+    }
+    if (topic == QStringLiteral("routine")) {
+        return tr(
+            "Daily Routine & Habit Tracker\n"
+            "=============================\n"
+            "• Automatic Rollover: Logs yesterday's DONE, MISSED, and SKIPPED tasks to history.log.\n"
+            "• Smart @Tags: @Daily, @Weekday, @Weekend, @Mon..@Sun (untagged runs daily).\n"
+            "• Shortcuts: Space/Enter Done | S Skip | A Add | E Edit | X Delete | Z Undo | R Reorder | P Pomodoro | T Streaks | H History.\n"
+            "• Streaks: Counts consecutive DONE days across history.log.\n\n"
+            "CLI: prodhub -r [--pomodoro | --notify | --status]");
+    }
+    if (topic == QStringLiteral("tasks")) {
+        return tr(
+            "Native Tasks (todo.txt) & Checklists\n"
+            "====================================\n"
+            "• Self-contained todo.txt engine (no tuxedo dependency).\n"
+            "• Supports (A–Z) priorities, +projects, @contexts, due:YYYY-MM-DD (today, tomorrow, +3d), t: threshold dates, rec: recurrence, and done.txt archiving.\n"
+            "• Checklists: Start from templates or blank lists, sort unchecked above checked, and export unchecked items as +checklist @<name>.\n\n"
+            "CLI: prodhub tasks list|add|done|pri|depri|del|archive [--json] | prodhub -k [-a|-c|-rt|-ro]");
+    }
+    if (topic == QStringLiteral("reminders")) {
+        return tr(
+            "Background Quick Reminders\n"
+            "==========================\n"
+            "• Accepts 15m, 2h, 30s, bare minutes (45), or clock times (14:30, 5pm).\n"
+            "• Detached worker survives closing the main window and writes state/reminders/*.job.\n"
+            "• Critical alerts offer 'Snooze 10m' and 'Dismiss' actions.\n"
+            "• Type k<id> in the time field (e.g. k1) to cancel reminder [1] quickly.\n\n"
+            "CLI: prodhub -m --add 15m \"Check oven\" | --list | --kill 1 | --notify");
+    }
+    if (topic == QStringLiteral("notify")) {
+        return tr(
+            "Master Notifications & Cron\n"
+            "===========================\n"
+            "• Runs overdue tasks, today's tasks, incomplete routine tasks, active reminders, and background autosync.\n"
+            "• Toggle 4-hourly cron schedule (# PRODUCTIVITY_HUB_MASTER_CRON) from Sync & Settings.\n\n"
+            "CLI: prodhub -no --run | --startup | --toggle-cron | --status");
+    }
+    return tr(
+        "Productivity Hub Overview\n"
+        "=========================\n"
+        "• Switch tabs with keys 1–6: Notes, Routine, Tasks, Timers, Reminders, Sync & Settings.\n"
+        "• Configure your data directory anytime in Tab 6 (default: ~/.productivity-suite).\n"
+        "• Enable Autosync to commit & push changes to your Git remote automatically.\n"
+        "• Press '?' anywhere for keyboard shortcuts, or 'Ctrl + / - / 0' to scale text.\n\n"
+        "Agent CLI: prodhub check --json | prodhub skill install [--json]");
+}

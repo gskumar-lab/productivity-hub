@@ -10,6 +10,9 @@
 
 #include "corepaths.h"
 #include "gitsync.h"
+#include "hubbackend.h"
+#include "notesmodel.h"
+#include "portalfilepicker.h"
 #include "remindersmodel.h"
 #include "routinemodel.h"
 #include "settings.h"
@@ -41,11 +44,14 @@ int main(int argc, char *argv[])
 
     Settings settings;
     CorePaths paths(&settings);
+    PortalFilePicker filePicker;
     GitSync gitSync(&paths);
     RoutineModel routine(&paths, &gitSync);
     TimersModel timers(&paths, &gitSync);
     TasksModel tasksModel(&paths, &gitSync);
     RemindersModel reminders(&paths);
+    NotesModel notesModel(&paths, &gitSync);
+    HubBackend hub(&paths, &gitSync, &filePicker, &routine, &tasksModel, &reminders);
     Theme theme(QStringLiteral("prodhub"));
 
     QQmlApplicationEngine engine;
@@ -59,6 +65,8 @@ int main(int argc, char *argv[])
     engine.rootContext()->setContextProperty(QStringLiteral("timers"), &timers);
     engine.rootContext()->setContextProperty(QStringLiteral("tasksModel"), &tasksModel);
     engine.rootContext()->setContextProperty(QStringLiteral("reminders"), &reminders);
+    engine.rootContext()->setContextProperty(QStringLiteral("notesModel"), &notesModel);
+    engine.rootContext()->setContextProperty(QStringLiteral("hub"), &hub);
 
     engine.load(QUrl(QStringLiteral("qrc:/Main.qml")));
     if (engine.rootObjects().isEmpty())
