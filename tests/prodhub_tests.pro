@@ -6,7 +6,9 @@ TEMPLATE = app
 INCLUDEPATH += ../src
 
 HEADERS += \
+    ../src/cli.h \
     ../src/corepaths.h \
+    ../src/dbusactivation.h \
     ../src/filepicker.h \
     ../src/gitsync.h \
     ../src/hubbackend.h \
@@ -23,7 +25,9 @@ HEADERS += \
 
 SOURCES += \
     prodhub_tests.cpp \
+    ../src/cli.cpp \
     ../src/corepaths.cpp \
+    ../src/dbusactivation.cpp \
     ../src/gitsync.cpp \
     ../src/hubbackend.cpp \
     ../src/notesmodel.cpp \
@@ -36,3 +40,5 @@ SOURCES += \
     ../src/theme.cpp \
     ../src/timersmodel.cpp \
     ../src/translator.cpp
+
+RESOURCES += ../src/resources.qrc

@@ -39,6 +39,49 @@ ApplicationWindow {
             settings.activeTab = index;
     }
 
+    function applyActivation(action, arg) {
+        if (action === "notes") {
+            switchTab(0);
+            if (arg === "new") notesView.openNewNoteDialog();
+            else if (arg === "search") notesView.subMode = "search";
+            else if (arg === "tags") notesView.subMode = "tags";
+            else if (arg === "quick") notesView.subMode = "quick";
+            else notesView.subMode = "vault";
+        } else if (action === "quicknote") {
+            quickNotePopup.openCapture();
+        } else if (action === "routine") {
+            switchTab(1);
+            if (arg === "pomodoro")
+                routineView.openPomodoroSelected();
+        } else if (action === "tasks") {
+            switchTab(2);
+            if (arg === "checklists") tasksView.subMode = "checklists";
+            else if (arg === "add") tasksView.openQuickAdd();
+            else tasksView.subMode = "tasks";
+        } else if (action === "timers") {
+            switchTab(3);
+            if (arg && arg !== "") {
+                var parts = arg.split("|");
+                var sub = parts[0];
+                if (sub === "c" || sub === "countdown")
+                    timers.startCountdown(parts.slice(1).join(" "));
+                else if (sub === "s" || sub === "stopwatch")
+                    timers.startStopwatch();
+                else if (sub === "p" || sub === "pomodoro")
+                    timers.startPomodoro(parts[1] || "25m", parts[2] || "5m");
+                else if (sub === "preset")
+                    timers.startPreset(parts.slice(1).join(" "));
+            }
+        } else if (action === "reminders") {
+            switchTab(4);
+            remindersView.focusInput();
+        } else if (action === "logs" || action === "settings") {
+            switchTab(5);
+            if (action === "logs")
+                syncOptionsView.logSource = "hub";
+        }
+    }
+
     function requestQuit() {
         if (timers.hasRunning || routine.pomoActive) {
             confirmDialog.ask(

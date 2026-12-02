@@ -391,13 +391,13 @@ By default `prodhub` points to `~/.productivity-suite` (or any folder the user p
 - [x] Verify & Commit: `bin/build`, `bin/test`, `git diff --check` pass -> commit Phase 4.
 
 ### Phase 5 — Master CLI Router, Single-Instance D-Bus, Master Notify & Agent Skill
-- [ ] Implement `Cli` (`cli.{h,cpp}`) and `DBusActivation` (`dbusactivation.{h,cpp}`):
+- [x] Implement `Cli` (`cli.{h,cpp}`) and `DBusActivation` (`dbusactivation.{h,cpp}`):
   - `prodhub open`, `prodhub check --json`, `prodhub skill install [--json]`, `--data-dir <path>`
   - Native task CLI subcommands (`prodhub tasks list|add|done|pri|depri|del|archive [--json]`)
   - Legacy routing flags: `-n/--notes`, `-q/--quicknote`, `-t/--timers`, `-r/--routine` (`--pomodoro`, `--notify`, `--status`), `-k/--tasks` (`-l`, `-a`, `-c`, `-rt`, `-ro`), `-m/--reminder` (`-a`, `-l`, `-k`, `-n`), `-no/--notify` (`--run`, `--startup`, `--toggle-cron`, `--status`), `-s/--sync`, `-a/--autosync`, `-l/--logs`
   - Bundled `src/skill/SKILL.md` for AI agents
-- [ ] Add CLI `--json`, native task CLI, and flag-routing tests to `prodhub_tests.cpp`.
-- [ ] Verify & Commit: `bin/build`, `bin/test`, `git diff --check` pass -> commit Phase 5.
+- [x] Add CLI `--json`, native task CLI, and flag-routing tests to `prodhub_tests.cpp`.
+- [x] Verify & Commit: `bin/build`, `bin/test`, `git diff --check` pass -> commit Phase 5.
 
 ### Phase 6 — UI Polish, Offscreen QML Harness, i18n, Packaging & Installation
 - [ ] Run offscreen QML interaction harness (`QT_QPA_PLATFORM=offscreen`, `QT_FORCE_STDERR_LOGGING=1`) across all tabs and dialogs, verifying zero QML warnings, keyboard navigation, focus restoration, and zoom up to 200% without clipping.

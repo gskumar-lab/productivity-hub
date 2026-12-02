@@ -21,6 +21,7 @@
         <file alias="TimersView.qml">TimersView.qml</file>
         <file alias="RemindersView.qml">RemindersView.qml</file>
         <file alias="SyncOptionsView.qml">SyncOptionsView.qml</file>
+        <file alias="skill/SKILL.md">skill/SKILL.md</file>
         <file alias="i18n/en.json">i18n/en.json</file>
         <file alias="i18n/da.json">i18n/da.json</file>
     </qresource>

@@ -3,12 +3,16 @@
 #include <QCoreApplication>
 #include <QGuiApplication>
 #include <QIcon>
+#include <QMetaObject>
 #include <QQmlApplicationEngine>
 #include <QQmlContext>
 #include <QQuickStyle>
+#include <QQuickWindow>
 #include <QUrl>
 
+#include "cli.h"
 #include "corepaths.h"
+#include "dbusactivation.h"
 #include "gitsync.h"
 #include "hubbackend.h"
 #include "notesmodel.h"
@@ -23,13 +27,21 @@
 
 int main(int argc, char *argv[])
 {
+    QStringList rawArgs;
+    rawArgs.reserve(argc);
+    for (int i = 0; i < argc; ++i)
+        rawArgs << QString::fromLocal8Bit(argv[i]);
+
     // Detached reminder worker needs no GUI/display connection.
-    for (int i = 1; i + 1 < argc; ++i) {
-        if (QString::fromLocal8Bit(argv[i]) == QStringLiteral("--reminder-worker")) {
+    for (int i = 1; i + 1 < rawArgs.size(); ++i) {
+        if (rawArgs.at(i) == QStringLiteral("--reminder-worker")) {
             QCoreApplication workerApp(argc, argv);
-            return RemindersModel::runWorker(QString::fromLocal8Bit(argv[i + 1]));
+            return RemindersModel::runWorker(rawArgs.at(i + 1));
         }
     }
+
+    if (Cli::isHeadlessInvocation(rawArgs) && qEnvironmentVariableIsEmpty("QT_QPA_PLATFORM"))
+        qputenv("QT_QPA_PLATFORM", "offscreen");
 
     QGuiApplication app(argc, argv);
     app.setApplicationName(QStringLiteral("prodhub"));
@@ -37,13 +49,23 @@ int main(int argc, char *argv[])
     app.setDesktopFileName(QStringLiteral("prodhub"));
     app.setWindowIcon(QIcon::fromTheme(QStringLiteral("prodhub")));
 
+    const Cli::ParseResult cliRes = Cli::handleArguments(app.arguments());
+    if (cliRes.exitCode >= 0)
+        return cliRes.exitCode;
+
+    // Single-instance D-Bus activation: raise & route existing window if running.
+    if (cliRes.dataDirOverride.isEmpty()
+        && DBusActivation::sendActivateIfRunning(cliRes.guiAction, cliRes.guiArg)) {
+        return 0;
+    }
+
     QQuickStyle::setStyle(QStringLiteral("Material"));
 
     Translator translator;
     app.installTranslator(&translator);
 
     Settings settings;
-    CorePaths paths(&settings);
+    CorePaths paths(&settings, cliRes.dataDirOverride);
     PortalFilePicker filePicker;
     GitSync gitSync(&paths);
     RoutineModel routine(&paths, &gitSync);
@@ -53,6 +75,9 @@ int main(int argc, char *argv[])
     NotesModel notesModel(&paths, &gitSync);
     HubBackend hub(&paths, &gitSync, &filePicker, &routine, &tasksModel, &reminders);
     Theme theme(QStringLiteral("prodhub"));
+
+    DBusActivation activation;
+    activation.registerService();
 
     QQmlApplicationEngine engine;
     QObject::connect(&translator, &Translator::changed, &engine, &QQmlEngine::retranslate);
@@ -71,6 +96,22 @@ int main(int argc, char *argv[])
     engine.load(QUrl(QStringLiteral("qrc:/Main.qml")));
     if (engine.rootObjects().isEmpty())
         return 1;
+
+    QObject *rootObj = engine.rootObjects().first();
+    auto applyActivation = [rootObj](const QString &action, const QString &arg) {
+        QMetaObject::invokeMethod(rootObj, "applyActivation",
+                                  Q_ARG(QVariant, action),
+                                  Q_ARG(QVariant, arg));
+        if (auto *win = qobject_cast<QQuickWindow *>(rootObj)) {
+            win->show();
+            win->raise();
+            win->requestActivate();
+        }
+    };
+
+    QObject::connect(&activation, &DBusActivation::activated, rootObj, applyActivation);
+    if (!cliRes.guiAction.isEmpty() && cliRes.guiAction != QStringLiteral("open"))
+        applyActivation(cliRes.guiAction, cliRes.guiArg);
 
     return app.exec();
 }

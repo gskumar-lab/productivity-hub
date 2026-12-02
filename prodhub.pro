@@ -16,7 +16,9 @@ license.path = $$PREFIX/share/licenses/prodhub
 INSTALLS += target desktop icon license
 
 HEADERS += \
+    src/cli.h \
     src/corepaths.h \
+    src/dbusactivation.h \
     src/filepicker.h \
     src/gitsync.h \
     src/hubbackend.h \
@@ -33,7 +35,9 @@ HEADERS += \
 
 SOURCES += \
     src/main.cpp \
+    src/cli.cpp \
     src/corepaths.cpp \
+    src/dbusactivation.cpp \
     src/gitsync.cpp \
     src/hubbackend.cpp \
     src/notesmodel.cpp \

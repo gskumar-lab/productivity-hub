@@ -6,6 +6,7 @@
 #include <QTemporaryDir>
 #include <QtTest>
 
+#include "cli.h"
 #include "corepaths.h"
 #include "filepicker.h"
 #include "gitsync.h"
@@ -456,6 +457,45 @@ private slots:
         hub.browseDataFolder();
         QCOMPARE(paths.suiteRoot(), QDir::cleanPath(dirB.path()));
         QCOMPARE(routine.todoTasks(), QStringList{QStringLiteral("Task B")});
+    }
+
+    void cliCheckTasksRoutingAndSkillInstall()
+    {
+        QTemporaryDir dir;
+        QVERIFY(Cli::isHeadlessInvocation({QStringLiteral("prodhub"), QStringLiteral("check"), QStringLiteral("--json")}));
+        QVERIFY(Cli::isHeadlessInvocation({QStringLiteral("prodhub"), QStringLiteral("tasks"), QStringLiteral("list")}));
+        QVERIFY(Cli::isHeadlessInvocation({QStringLiteral("prodhub"), QStringLiteral("-r"), QStringLiteral("--status")}));
+        QVERIFY(!Cli::isHeadlessInvocation({QStringLiteral("prodhub"), QStringLiteral("-n")}));
+
+        // Add task via native CLI & verify via check --json
+        const auto addRes = Cli::handleArguments({
+            QStringLiteral("prodhub"),
+            QStringLiteral("--data-dir"), dir.path(),
+            QStringLiteral("tasks"), QStringLiteral("add"),
+            QStringLiteral("Ship prodhub +release due:today")
+        });
+        QCOMPARE(addRes.exitCode, 0);
+
+        const auto checkRes = Cli::handleArguments({
+            QStringLiteral("prodhub"),
+            QStringLiteral("--data-dir"), dir.path(),
+            QStringLiteral("check"), QStringLiteral("--json")
+        });
+        QCOMPARE(checkRes.exitCode, 0);
+
+        // Legacy GUI routing flags
+        const auto notesRes = Cli::handleArguments({QStringLiteral("prodhub"), QStringLiteral("-n"), QStringLiteral("-s")});
+        QCOMPARE(notesRes.exitCode, -1);
+        QCOMPARE(notesRes.guiAction, QStringLiteral("notes"));
+        QCOMPARE(notesRes.guiArg, QStringLiteral("search"));
+
+        const auto timerRes = Cli::handleArguments({QStringLiteral("prodhub"), QStringLiteral("-t"), QStringLiteral("countdown"), QStringLiteral("10m")});
+        QCOMPARE(timerRes.exitCode, -1);
+        QCOMPARE(timerRes.guiAction, QStringLiteral("timers"));
+        QCOMPARE(timerRes.guiArg, QStringLiteral("countdown|10m"));
+
+        // Skill file embedded in QRC
+        QVERIFY(QFileInfo::exists(QStringLiteral(":/skill/SKILL.md")));
     }
 
 private:
