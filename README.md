@@ -1,73 +1,99 @@
-# Productivity Hub (`productivity-hub`)
+# Productivity Hub
 
 ![Productivity Hub](screenshot.png)
 
-A unified, keyboard-driven Qt 6 Quick desktop app for notes, quick notes, daily routines & streaks, native `todo.txt` tasks, checklists, timers/Pomodoro, background reminders, and Git cloud sync.
-
-Built following the Omarchy design system (`~/Work/theming`) with live theme/accent synchronization, Hyprland corner rounding, live language/locale/RTL switching, and cross-distribution packaging for Arch, Debian/Ubuntu/Mint, Fedora/RHEL, openSUSE, and source installs.
-
-See [PLAN.md](PLAN.md) for the full architecture and feature-parity plan.
+**Productivity Hub** is an all-in-one desktop productivity app for Linux. It keeps your **notes, daily habits, tasks, checklists, timers, and reminders** in one fast, keyboard-friendly window—stored as simple plain-text and Markdown files that you own and can optionally sync with Git.
 
 ---
 
-## Features
+## Install & Run
 
-- **Notes & Quick Notes:** Nested Markdown vault with monospace Markdown editor, live rendered preview/split view, line-numbered full-text search (covering both vault notes and `quick-notes.txt`), inline `#tag` frequency browser, unsaved-changes protection, optional `$EDITOR` integration, and timestamped `quick-notes.txt` capture with Wayland/X11 clipboard copy.
-- **Daily Routine & Streaks:** Midnight/startup rollover into `history.log`, `@Daily` / `@Weekday` / `@Weekend` / `@Mon..@Sun` scheduling, duplicate-safe completion/skip/undo, task-picker Pomodoro, top-3 analytics, consecutive-day streaks, and 30-day history drilldown.
-- **Native Tasks (`todo.txt`) & Checklists:** Self-contained C++ `todo.txt` engine (zero `tuxedo` dependency) with `(A–F)` priority dropdown, integrated calendar due-date picker, `+projects`, `@contexts`, natural-language `due:` dates, `t:` threshold dates, `rec:` recurrence, `done.txt` archiving, `inbox.txt` merge, templates, active `[ ]`/`[x]` checklists, and unchecked-item export.
-- **Timers, Stopwatch & Pomodoro:** Concurrent countdowns (`10m`, `1h30m`, `45s`, bare minutes), stopwatch with laps, classic/custom Pomodoro cycles, saved presets (`presets.txt`), completion audio & critical alerts, and `/tmp/qtimer.status` + `state/timer.status` updates.
-- **Background Quick Reminders:** Detached worker processes that survive closing the window, write `.job` files, and fire critical notifications with `Snooze 10m` and `Dismiss` actions.
-- **User-Configurable Data Folder, Background Git Sync & System Tray:** Change the data directory live in **Settings** (via `xdg-desktop-portal` folder chooser or path field; defaults to `~/.productivity-suite`), configure autosync on startup/close (detached background sync on exit so the window closes instantly) and periodic intervals (`1 min`–`2 hours`), toggle **Minimize to Tray on Close**, inspect `hub.log` / `sync.log`, and sync with Git remotes.
+```sh
+git clone https://github.com/gskumar-lab/productivity-hub.git
+cd productivity-hub
+./bin/build
+./bin/install
+```
+
+`./bin/install` automatically handles dependencies and packaging for **Arch / Omarchy**, **Ubuntu / Debian / Mint**, **Fedora / RHEL / openSUSE**, and other Linux distros.
+
+Once installed, open **Productivity Hub** from your app launcher or run:
+
+```sh
+productivity-hub
+```
+
+> **Tip:** All your data is stored in `~/.productivity-suite` by default (you can pick any folder you want inside **Settings**).
+
+---
+
+## What's Inside (6 Tabs)
+
+### 1. Notes (`1`)
+- **Vault:** Organize Markdown (`.md`) notes in folders. Switch between **Edit** (monospace Markdown), **Preview** (formatted view), or **Split** (side-by-side). Prompts before discarding unsaved changes.
+- **Quick Notes:** Capture fast timestamped thoughts with one click (or `Ctrl + Shift + N` from anywhere in the app) and copy any note to your clipboard.
+- **Search & Tags:** Search across *all* Markdown notes and Quick Notes by keyword, or browse notes by `#tag`.
+
+### 2. Routine (`2`)
+- **Daily Habits:** Track tasks that repeat every day (`@Daily`), weekdays (`@Weekday`), weekends (`@Weekend`), or specific days (`@Mon`–`@Sun`).
+- **Streaks & History:** Automatically rolls over each day, builds consecutive-day streaks, and lets you inspect the last 30 days of completed, missed, and skipped items.
+- **Routine Pomodoro:** Press `P` (or click **Pomodoro**) to pick any remaining routine task and start a focused work/break timer for it.
+
+### 3. Tasks & Checklists (`3`)
+- **Tasks (`todo.txt`):** Add tasks with a **Priority** dropdown (`(A)`–`(F)`), a **Due Date** calendar picker (or type `today`, `tomorrow`, `+3d`), `+projects`, `@contexts`, and `rec:1w` recurrence.
+- **Filter & Archive:** Filter by Pending, Due Today, Overdue, or Completed, click project/context chips to narrow down, and archive finished tasks to keep your list clean.
+- **Checklists:** Create reusable checklist templates (like packing or release checklists), check items off, and export any unchecked items directly to your Tasks list.
+
+### 4. Timers (`4`)
+- **Countdowns, Stopwatch & Pomodoro:** Run multiple timers at once (`10m`, `1h30m`, `45s`, or just `15` for 15 minutes), track laps with the stopwatch, or run custom Pomodoro sessions.
+- **Saved Presets:** Save your favorite timer durations for one-click reuse.
+
+### 5. Reminders (`5`)
+- **Set & Forget:** Schedule reminders like `15m`, `2h`, or `14:30` (2:30 PM).
+- **Runs in the Background:** Reminders keep running even if you close the window, and pop up a desktop alert with **Snooze 10m** and **Dismiss** buttons.
+
+### 6. Settings (`6`)
+- **Data Folder:** Choose where your notes, tasks, and routines are stored.
+- **Git Cloud Sync:** Connect a Git repository to back up and sync your data across devices. You can enable **Sync on startup & close** (close-sync runs in the background so the app exits instantly) and optionally set a periodic sync interval (**1 min – 2 hours**).
+- **System Tray:** Enable **Minimize to Tray on Close** to hide the window to your system tray instead of quitting when you close it.
+- **Built-in Guide & Logs:** Browse the in-app manual or inspect sync/activity logs.
 
 ---
 
 ## Keyboard Shortcuts
 
-| Key | Action |
+| Shortcut | What it does |
 |---|---|
-| `1` – `6` | Switch workspace tab (Notes, Routine, Tasks, Timers, Reminders, Settings) |
-| `?` | Toggle keyboard shortcuts overlay |
-| `Ctrl +` / `Ctrl -` / `Ctrl 0` | Increase / decrease / reset UI text scale |
-| `Ctrl + Shift + N` | Open Quick Note capture dialog |
-| `Ctrl + S` | Save current Markdown note (Notes tab) |
-| `Space` / `Enter` | Complete selected routine task (Routine tab) |
-| `S` / `A` / `E` / `X` | Skip / Add / Edit / Delete routine task (Routine tab) |
-| `Z` / `R` / `P` / `T` / `H` | Undo / Reorder / Pomodoro / Streaks & Analytics / History (Routine tab) |
-| `Esc` | Close active overlay or dialog |
-| `Q` | Quit application (confirms if a timer or Pomodoro is running) |
+| `1` – `6` | Switch between tabs (Notes, Routine, Tasks, Timers, Reminders, Settings) |
+| `?` | Show or hide the keyboard shortcuts cheat sheet |
+| `Ctrl + Shift + N` | Open the Quick Note popup from any tab |
+| `Ctrl + S` | Save the current Markdown note (in Notes) |
+| `Ctrl +` / `Ctrl -` / `Ctrl 0` | Make UI text larger / smaller / reset to 100% |
+| `Space` / `Enter` | Complete the selected task (in Routine) |
+| `S` / `A` / `E` / `X` | Skip / Add / Edit / Delete task (in Routine) |
+| `Z` / `R` / `P` / `T` / `H` | Undo / Reorder / Pomodoro / Streaks / History (in Routine) |
+| `Esc` | Close the current popup or dialog |
+| `Q` | Quit the app |
 
 ---
 
-## CLI & Agent Reference
+## Optional Terminal Commands
 
-All headless commands work without a display (`QT_QPA_PLATFORM=offscreen` is set automatically). Pass `--data-dir <path>` to target any custom data directory.
-
-| Command | Purpose |
-|---|---|
-| `productivity-hub` / `productivity-hub open` | Launch or raise the Productivity Hub window |
-| `productivity-hub check [--json]` | Validate data directory and print summary counts |
-| `productivity-hub tasks <list\|add\|done\|pri\|depri\|del\|archive> [--json]` | Manage `todo.txt` tasks headlessly |
-| `productivity-hub skill install [--json]` | Install the bundled AI agent skill to `~/.agents/skills/productivity-hub/SKILL.md` |
-| `productivity-hub -n \| -q \| -r \| -k \| -t \| -m \| -l` | Deep-link to Notes, Quick Note, Routine, Tasks, Timers, Reminders, or Logs |
-| `productivity-hub --routine --status \| --notify \| --pomodoro` | Waybar/tmux status line, desktop alert, or Routine Pomodoro |
-| `productivity-hub --tasks -rt \| -ro \| -a \| -c` | Today/overdue task notifications, quick-add, or checklists |
-| `productivity-hub --reminder -a <time> <msg> \| -l \| -k <id> \| -n` | Add, list, kill, or summarize background reminders |
-| `productivity-hub --notify --run \| --startup \| --toggle-cron \| --status` | Master notification dispatcher & 4-hourly cron toggle |
-| `productivity-hub --sync` / `productivity-hub --autosync` | Run Git sync now or toggle `.autosync` |
-
----
-
-## Building & Installing Across Linux Distros
+You can also use `productivity-hub` from the command line or in scripts:
 
 ```sh
-git clone git@github.com:gskumar-lab/productivity-hub.git && cd productivity-hub
-./bin/build
-./bin/test
-./bin/install
+productivity-hub -q "Call the dentist"                 # Save a quick note
+productivity-hub tasks list                            # List pending tasks
+productivity-hub tasks add "Pay rent due:tomorrow"     # Add a task
+productivity-hub --reminder -a 20m "Check the oven"    # Set a 20-minute reminder
+productivity-hub check                                 # Show a quick status summary
+productivity-hub --sync                                # Sync with Git now
 ```
 
-`./bin/install` automatically detects your distribution family:
-- **Arch Linux / Omarchy / Manjaro / EndeavourOS:** Builds and installs via `pkgbuild/PKGBUILD` (`makepkg -fsi`).
-- **Debian / Ubuntu / Linux Mint / Pop!_OS:** Builds a `.deb` package via `debian/build-deb.sh` and installs dependencies (`qt6-base-dev`, `qt6-declarative-dev`, `qml6-module-*`).
-- **Fedora / RHEL / Rocky / Alma / openSUSE:** Builds an `.rpm` package via `rpm/build-rpm.sh` (`rpm/productivity-hub.spec`).
-- **Other Linux distributions:** Installs binary, `.desktop`, SVG icon, and license to `/usr/local`.
+---
+
+## Running Tests (For Contributors)
+
+```sh
+./bin/test
+```
