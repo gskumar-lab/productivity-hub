@@ -38,7 +38,7 @@ Item {
         anchors.bottom: parent.bottom
         anchors.left: parent.left
         anchors.right: parent.right
-        height: Style.dp(46)
+        height: Math.max(Style.dp(46), bannerText.implicitHeight + Style.padSM() * 2)
         color: theme.cardBackground
         border.color: root.isError ? theme.red : theme.border
         border.width: 1
@@ -57,10 +57,13 @@ Item {
             }
 
             Text {
+                id: bannerText
                 Layout.fillWidth: true
                 text: root.message
                 color: root.isError ? theme.red : theme.foreground
                 font.pixelSize: Style.fs(13)
+                wrapMode: Text.WordWrap
+                maximumLineCount: 3
                 elide: Text.ElideRight
             }
 

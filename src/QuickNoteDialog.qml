@@ -9,7 +9,7 @@ Dialog {
     modal: true
     parent: Overlay.overlay
     anchors.centerIn: parent
-    width: Math.min(Style.dp(500), parent ? parent.width - 48 : 500)
+    width: Math.min(Style.dp(500), parent ? parent.width - Style.dp(48) : 500)
     padding: Style.padXL()
     closePolicy: Popup.CloseOnEscape
 
@@ -28,6 +28,8 @@ Dialog {
     onOpened: Qt.callLater(function() { quickInput.forceActiveFocus(); })
 
     contentItem: ColumnLayout {
+        LayoutMirroring.enabled: Qt.application.layoutDirection === Qt.RightToLeft
+        LayoutMirroring.childrenInherit: true
         spacing: Style.padMD()
 
         Text {
@@ -52,6 +54,7 @@ Dialog {
             AccentButton {
                 id: saveBtn
                 text: qsTr("Save")
+                enabled: quickInput.text.trim() !== ""
                 onClicked: {
                     if (notesModel.addQuickNote(quickInput.text))
                         root.close();

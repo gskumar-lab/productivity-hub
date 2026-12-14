@@ -1,5 +1,5 @@
 pkgname=productivity-hub
-pkgver=0.1.0
+pkgver=0.2.0
 pkgrel=1
 pkgdesc='Unified Omarchy productivity hub for notes, routines, tasks, checklists, timers, and reminders'
 arch=('x86_64' 'aarch64')

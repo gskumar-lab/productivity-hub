@@ -31,10 +31,10 @@ Button {
     background: Rectangle {
         radius: Math.min(4, theme.radius)
         color: control.active ? theme.accent
-             : control.hovered ? Qt.rgba(1, 1, 1, 0.07)
+             : control.hovered ? (theme.isDark ? Qt.rgba(1, 1, 1, 0.07) : Qt.rgba(0, 0, 0, 0.05))
              : "transparent"
-        border.width: control.active ? 0 : 1
-        border.color: Qt.rgba(1, 1, 1, 0.18)
+        border.width: control.visualFocus ? 2 : (control.active ? 0 : 1)
+        border.color: control.visualFocus ? theme.foreground : theme.border
 
         Behavior on color {
             ColorAnimation { duration: 120 }

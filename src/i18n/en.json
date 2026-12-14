@@ -1,5 +1,10 @@
 {
   "%n tasks": { "one": "%n task", "other": "%n tasks" },
   "%n notes": { "one": "%n note", "other": "%n notes" },
-  "%n reminders": { "one": "%n reminder", "other": "%n reminders" }
+  "%n reminders": { "one": "%n reminder", "other": "%n reminders" },
+  "You have %n tasks left today!": { "one": "You have %n task left today!", "other": "You have %n tasks left today!" },
+  "Archived %n completed tasks.": { "one": "Archived %n completed task.", "other": "Archived %n completed tasks." },
+  "Exported %n items to Tasks.": { "one": "Exported %n item to Tasks.", "other": "Exported %n items to Tasks." },
+  "You have %n overdue task(s).": { "one": "You have %n overdue task.", "other": "You have %n overdue tasks." },
+  "You have %n task(s) due today.": { "one": "You have %n task due today.", "other": "You have %n tasks due today." }
 }

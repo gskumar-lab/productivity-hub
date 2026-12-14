@@ -14,7 +14,7 @@ Dialog {
     signal confirmed()
     signal cancelled()
 
-    width: Math.min(Style.dp(460), parent ? parent.width - 48 : 460)
+    width: Math.min(Style.dp(460), parent ? parent.width - Style.dp(48) : 460)
     padding: Style.padXL()
     modal: true
     parent: Overlay.overlay
@@ -43,6 +43,8 @@ Dialog {
     Overlay.modal: Rectangle { color: Qt.rgba(0, 0, 0, 0.55) }
 
     contentItem: ColumnLayout {
+        LayoutMirroring.enabled: Qt.application.layoutDirection === Qt.RightToLeft
+        LayoutMirroring.childrenInherit: true
         width: root.availableWidth
         spacing: Style.padBase()
 

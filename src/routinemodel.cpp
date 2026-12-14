@@ -8,6 +8,7 @@
 #include <QFileInfo>
 #include <QHash>
 #include <QLocale>
+#include <QProcess>
 #include <QRegularExpression>
 #include <QVariantMap>
 #include <algorithm>
@@ -125,7 +126,9 @@ bool RoutineModel::replaceFirstOccurrence(const QString &path, const QString &ol
 
 bool RoutineModel::matchesScheduleTags(const QString &taskLine, const QDate &date)
 {
-    if (!taskLine.contains(QLatin1Char('@')))
+    static const QRegularExpression anyScheduleTagRe(
+        QStringLiteral("@(?:Daily|Weekday|Weekend|Mon|Tue|Wed|Thu|Fri|Sat|Sun)\\b"));
+    if (!anyScheduleTagRe.match(taskLine).hasMatch())
         return true;
 
     const QString dayShort = QLocale::c().toString(date, QStringLiteral("ddd"));
@@ -148,8 +151,11 @@ bool RoutineModel::matchesScheduleTags(const QString &taskLine, const QDate &dat
 
 void RoutineModel::checkRollover(const QDate &today)
 {
-    if (!m_paths)
+    if (!m_paths || !today.isValid())
         return;
+
+    if (today != QDate::currentDate())
+        m_pinnedDate = today;
 
     m_paths->ensureDirectories();
     for (const QString &f : {masterFile(), todoFile(), doneFile(), skipFile(), historyFile(), lastRunFile()}) {
@@ -169,30 +175,49 @@ void RoutineModel::checkRollover(const QDate &today)
     }
 
     if (lastStr != todayStr) {
+        QString err;
         if (!lastStr.isEmpty()) {
             const QStringList missed = readLines(todoFile());
             const QStringList done = readLines(doneFile());
             const QStringList skipped = readLines(skipFile());
 
-            for (const QString &t : missed)
-                CorePaths::appendLine(historyFile(), QStringLiteral("%1 MISSED %2").arg(lastStr, t));
-            for (const QString &t : done)
-                CorePaths::appendLine(historyFile(), QStringLiteral("%1 DONE %2").arg(lastStr, t));
-            for (const QString &t : skipped)
-                CorePaths::appendLine(historyFile(), QStringLiteral("%1 SKIPPED %2").arg(lastStr, t));
+            for (const QString &t : missed) {
+                if (!CorePaths::appendLine(historyFile(), QStringLiteral("%1 MISSED %2").arg(lastStr, t), &err)) {
+                    emit errorOccurred(err);
+                    return;
+                }
+            }
+            for (const QString &t : done) {
+                if (!CorePaths::appendLine(historyFile(), QStringLiteral("%1 DONE %2").arg(lastStr, t), &err)) {
+                    emit errorOccurred(err);
+                    return;
+                }
+            }
+            for (const QString &t : skipped) {
+                if (!CorePaths::appendLine(historyFile(), QStringLiteral("%1 SKIPPED %2").arg(lastStr, t), &err)) {
+                    emit errorOccurred(err);
+                    return;
+                }
+            }
         }
 
-        writeLines(doneFile(), {});
-        writeLines(skipFile(), {});
-        CorePaths::writeFileAtomically(lastRunFile(), todayStr.toUtf8() + '\n');
+        if (!writeLines(doneFile(), {}, &err)
+            || !writeLines(skipFile(), {}, &err)
+            || !CorePaths::writeFileAtomically(lastRunFile(), todayStr.toUtf8() + '\n', &err)) {
+            emit errorOccurred(err);
+            return;
+        }
         syncTodo(today);
     }
 }
 
 void RoutineModel::syncTodo(const QDate &today)
 {
-    if (!m_paths)
+    if (!m_paths || !today.isValid())
         return;
+
+    if (today != QDate::currentDate())
+        m_pinnedDate = today;
 
     const QStringList master = readLines(masterFile());
     const QStringList done = readLines(doneFile());
@@ -229,7 +254,7 @@ void RoutineModel::reload()
     if (!m_paths)
         return;
 
-    m_activeDate = QDate::currentDate();
+    m_activeDate = m_pinnedDate.isValid() ? m_pinnedDate : QDate::currentDate();
     checkRollover(m_activeDate);
     syncTodo(m_activeDate);
 
@@ -258,8 +283,7 @@ void RoutineModel::rearmWatcher()
 
 void RoutineModel::triggerSync()
 {
-    if (m_gitSync)
-        m_gitSync->autoSync();
+    // Sync runs on app startup, close, and optional interval instead of per-edit.
 }
 
 bool RoutineModel::completeTask(int index)
@@ -396,7 +420,7 @@ bool RoutineModel::openMasterInEditor()
         emit errorOccurred(tr("No text editor ($EDITOR) found."));
         return false;
     }
-    QStringList cmd = editor.split(QLatin1Char(' '), Qt::SkipEmptyParts);
+    QStringList cmd = QProcess::splitCommand(editor);
     cmd << masterFile();
     QString err;
     if (!CorePaths::launchInTerminal(QStringLiteral("routine-editor"), cmd, &err)) {
@@ -440,7 +464,6 @@ void RoutineModel::refreshAnalytics()
     QList<Entry> entries;
     entries.reserve(lines.size());
 
-    static const QRegularExpression wsRe(QStringLiteral("\\s+"));
     for (const QString &line : lines) {
         const int sp1 = line.indexOf(QLatin1Char(' '));
         if (sp1 <= 0)

@@ -21,7 +21,13 @@ Button {
 
     contentItem: Text {
         text: control.text
-        color: control.danger ? "#ffffff" : theme.accentForeground
+        color: {
+            if (!control.danger)
+                return theme.accentForeground;
+            var c = theme.red;
+            var lum = 0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b;
+            return lum > 0.179 ? "#000000" : "#ffffff";
+        }
         font: control.font
         horizontalAlignment: Text.AlignHCenter
         verticalAlignment: Text.AlignVCenter
@@ -31,6 +37,8 @@ Button {
     background: Rectangle {
         radius: Math.min(4, theme.radius)
         color: control.danger ? theme.red : theme.accent
+        border.width: control.visualFocus ? 2 : 0
+        border.color: theme.foreground
         opacity: control.enabled ? (control.pressed ? 0.78 : control.hovered ? 0.90 : 1.0) : 0.40
 
         Behavior on opacity {

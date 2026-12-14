@@ -6,12 +6,14 @@
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
+#include <QLocale>
 #include <QProcess>
 #include <QRegularExpression>
 #include <QTemporaryFile>
 #include <QThread>
 #include <QTime>
 #include <QVariantMap>
+#include <climits>
 #include <csignal>
 #include <sys/types.h>
 
@@ -40,11 +42,14 @@ bool RemindersModel::isPidAlive(qint64 pid)
     QFile comm(QStringLiteral("/proc/%1/comm").arg(pid));
     if (comm.open(QIODevice::ReadOnly)) {
         const QString name = QString::fromUtf8(comm.readAll()).trimmed();
-        if (!name.contains(QStringLiteral("productivity-hu"))
-            && !name.contains(QStringLiteral("bash"))
-            && !name.contains(QStringLiteral("sleep"))) {
-            return false;
+        const QString selfComm = QFileInfo(QCoreApplication::applicationFilePath()).fileName().left(15);
+        if ((!selfComm.isEmpty() && name == selfComm)
+            || name.contains(QStringLiteral("productivity-hu"))
+            || name.contains(QStringLiteral("bash"))
+            || name.contains(QStringLiteral("sleep"))) {
+            return true;
         }
+        return false;
     }
     return true;
 }
@@ -81,10 +86,11 @@ bool RemindersModel::parseReminderTime(const QString &rawInput, int *secsOut, QS
     static const QRegularExpression bareMinRe(QStringLiteral("^(\\d+)$"));
     const auto bm = bareMinRe.match(clean);
     if (bm.hasMatch()) {
-        const int num = bm.captured(1).toInt();
-        if (num <= 0)
+        bool ok = false;
+        const qint64 num = bm.captured(1).toLongLong(&ok);
+        if (!ok || num <= 0 || num > INT_MAX / 60)
             return false;
-        if (secsOut) *secsOut = num * 60;
+        if (secsOut) *secsOut = static_cast<int>(num * 60);
         if (labelOut) *labelOut = QStringLiteral("%1m").arg(num);
         return true;
     }
@@ -92,14 +98,15 @@ bool RemindersModel::parseReminderTime(const QString &rawInput, int *secsOut, QS
     static const QRegularExpression unitRe(QStringLiteral("^(\\d+)([smh])$"));
     const auto um = unitRe.match(clean);
     if (um.hasMatch()) {
-        const int num = um.captured(1).toInt();
+        bool ok = false;
+        const qint64 num = um.captured(1).toLongLong(&ok);
         const QString unit = um.captured(2);
-        if (num <= 0)
-            return false;
         int mult = 60;
         if (unit == QStringLiteral("s")) mult = 1;
         else if (unit == QStringLiteral("h")) mult = 3600;
-        if (secsOut) *secsOut = num * mult;
+        if (!ok || num <= 0 || num > INT_MAX / mult)
+            return false;
+        if (secsOut) *secsOut = static_cast<int>(num * mult);
         if (labelOut) *labelOut = QStringLiteral("%1%2").arg(num).arg(unit);
         return true;
     }
@@ -108,8 +115,8 @@ bool RemindersModel::parseReminderTime(const QString &rawInput, int *secsOut, QS
     QTime targetTime = QTime::fromString(clean, QStringLiteral("H:mm"));
     if (!targetTime.isValid()) targetTime = QTime::fromString(clean, QStringLiteral("HH:mm"));
     if (!targetTime.isValid()) targetTime = QTime::fromString(clean, QStringLiteral("H:mm:ss"));
-    if (!targetTime.isValid()) targetTime = QTime::fromString(clean, QStringLiteral("h:mmap"));
-    if (!targetTime.isValid()) targetTime = QTime::fromString(clean, QStringLiteral("hap"));
+    if (!targetTime.isValid()) targetTime = QLocale::c().toTime(clean, QStringLiteral("h:mmap"));
+    if (!targetTime.isValid()) targetTime = QLocale::c().toTime(clean, QStringLiteral("hap"));
 
     if (targetTime.isValid()) {
         QDateTime target(now.date(), targetTime);
@@ -161,7 +168,8 @@ void RemindersModel::reload()
         const qint64 secs = secsStr.toLongLong(&okSecs);
         const qint64 pid = pidStr.toLongLong(&okPid);
 
-        if (!okStart || !okSecs || !okPid || !isPidAlive(pid)) {
+        const bool startingUp = (pid == 0 && (nowEpoch - startEpoch) >= 0 && (nowEpoch - startEpoch) < 10);
+        if (!okStart || !okSecs || !okPid || (!startingUp && !isPidAlive(pid))) {
             QFile::remove(fullPath);
             continue;
         }
@@ -230,13 +238,12 @@ bool RemindersModel::addReminder(const QString &timeExpr, const QString &message
     qint64 childPid = 0;
     const QString exe = QCoreApplication::applicationFilePath();
 
-    // Pre-write job file with our PID placeholder before spawn, then start detached worker
-    // which immediately updates line 3 to its own PID.
+    // Pre-write job file with 0 PID placeholder before spawn so short-lived CLI callers
+    // don't race with reload() before the detached worker writes its own PID.
     const QByteArray initialData =
-        QStringLiteral("%1\n%2\n%3\n%4\n")
+        QStringLiteral("%1\n%2\n0\n%3\n")
             .arg(nowEpoch)
             .arg(secs)
-            .arg(QCoreApplication::applicationPid())
             .arg(cleanMsg)
             .toUtf8();
     CorePaths::writeFileAtomically(jobPath, initialData);
@@ -368,6 +375,8 @@ int RemindersModel::runWorker(const QString &jobFilePath)
             QStringLiteral("alarm-clock-triggered"));
 
         if (action == QStringLiteral("snooze")) {
+            if (!QFileInfo::exists(jobFilePath))
+                break;
             startEpoch = QDateTime::currentSecsSinceEpoch();
             secs = 600;
             writeJob();

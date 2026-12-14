@@ -12,12 +12,14 @@
 
 #include <QCoreApplication>
 #include <QDir>
+#include <QEventLoop>
 #include <QFile>
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QTextStream>
 #include <QThread>
+#include <QTimer>
 
 namespace {
 QTextStream &out()
@@ -129,8 +131,34 @@ void printNotifyHelp()
     out().flush();
 }
 
+int countPresetLines(const QString &presetsPath)
+{
+    QFile f(presetsPath);
+    if (!f.open(QIODevice::ReadOnly | QIODevice::Text))
+        return 0;
+    int count = 0;
+    while (!f.atEnd()) {
+        if (!QString::fromUtf8(f.readLine()).trimmed().isEmpty())
+            ++count;
+    }
+    return count;
+}
+
+void waitForPendingSync(GitSync &gitSync)
+{
+    if (!gitSync.syncing())
+        return;
+    QEventLoop loop;
+    QTimer timeout;
+    timeout.setSingleShot(true);
+    QObject::connect(&gitSync, &GitSync::finished, &loop, &QEventLoop::quit);
+    QObject::connect(&timeout, &QTimer::timeout, &loop, &QEventLoop::quit);
+    timeout.start(15000);
+    loop.exec();
+}
+
 int runCheck(CorePaths &paths, GitSync &gitSync, NotesModel &notes, RoutineModel &routine,
-             TasksModel &tasks, TimersModel &timers, RemindersModel &reminders, bool json)
+             TasksModel &tasks, RemindersModel &reminders, bool json)
 {
     QJsonObject root;
     root.insert(QStringLiteral("ok"), true);
@@ -156,7 +184,8 @@ int runCheck(CorePaths &paths, GitSync &gitSync, NotesModel &notes, RoutineModel
     tasksObj.insert(QStringLiteral("active_checklists"), tasks.activeChecklists().size());
     root.insert(QStringLiteral("tasks"), tasksObj);
 
-    root.insert(QStringLiteral("presets"), timers.presets().size());
+    const int presetCount = countPresetLines(paths.presetsFile());
+    root.insert(QStringLiteral("presets"), presetCount);
     root.insert(QStringLiteral("reminders"), reminders.activeReminders().size());
 
     if (json) {
@@ -169,7 +198,7 @@ int runCheck(CorePaths &paths, GitSync &gitSync, NotesModel &notes, RoutineModel
               << tasks.todayCount() << " today, " << tasks.overdueCount() << " overdue, "
               << tasks.completedCount() << " done)\n"
               << "Checklists: " << tasks.activeChecklists().size() << " active\n"
-              << "Timer presets: " << timers.presets().size() << "\n"
+              << "Timer presets: " << presetCount << "\n"
               << "Active reminders: " << reminders.activeReminders().size() << "\n"
               << "Autosync: " << (paths.autosyncEnabled() ? "ON" : "OFF") << "\n";
     }
@@ -327,6 +356,7 @@ bool Cli::isHeadlessInvocation(const QStringList &rawArgs)
     const QString sub = args.value(2);
 
     if (cmd == QStringLiteral("--reminder-worker")
+        || cmd == QStringLiteral("--sync-bg")
         || cmd == QStringLiteral("-h") || cmd == QStringLiteral("--help") || cmd == QStringLiteral("help")
         || cmd == QStringLiteral("-V") || cmd == QStringLiteral("--version") || cmd == QStringLiteral("version")
         || cmd == QStringLiteral("check") || cmd == QStringLiteral("summary")
@@ -340,11 +370,15 @@ bool Cli::isHeadlessInvocation(const QStringList &rawArgs)
         return true;
     if (sub == QStringLiteral("-h") || sub == QStringLiteral("--help") || sub == QStringLiteral("help"))
         return true;
+    const bool hasDisplay = !qEnvironmentVariableIsEmpty("WAYLAND_DISPLAY")
+                            || !qEnvironmentVariableIsEmpty("DISPLAY");
     if ((cmd == QStringLiteral("-r") || cmd == QStringLiteral("--routine"))
-        && (sub == QStringLiteral("--status") || sub == QStringLiteral("--notify"))) {
+        && (sub == QStringLiteral("--status")
+            || (sub == QStringLiteral("--notify") && !hasDisplay))) {
         return true;
     }
     if ((cmd == QStringLiteral("-k") || cmd == QStringLiteral("--tasks"))
+        && !hasDisplay
         && (sub == QStringLiteral("-rt") || sub == QStringLiteral("--reminders-today")
             || sub == QStringLiteral("-ro") || sub == QStringLiteral("--reminders-overdue"))) {
         return true;
@@ -352,7 +386,7 @@ bool Cli::isHeadlessInvocation(const QStringList &rawArgs)
     if ((cmd == QStringLiteral("-m") || cmd == QStringLiteral("--reminder"))
         && (sub == QStringLiteral("-l") || sub == QStringLiteral("--list")
             || sub == QStringLiteral("-k") || sub == QStringLiteral("--kill")
-            || sub == QStringLiteral("-n") || sub == QStringLiteral("--notify")
+            || (sub == QStringLiteral("-n") && !hasDisplay)
             || sub == QStringLiteral("-a") || sub == QStringLiteral("--add"))) {
         return true;
     }
@@ -406,7 +440,7 @@ Cli::ParseResult Cli::handleArguments(const QStringList &rawArgs)
         return result;
     }
     if (cmd == QStringLiteral("-V") || cmd == QStringLiteral("--version") || cmd == QStringLiteral("version")) {
-        out() << "productivity-hub 0.1.0\n";
+        out() << "productivity-hub 0.2.0\n";
         out().flush();
         result.exitCode = 0;
         return result;
@@ -428,12 +462,11 @@ Cli::ParseResult Cli::handleArguments(const QStringList &rawArgs)
 
     if (cmd == QStringLiteral("check") || cmd == QStringLiteral("summary")) {
         GitSync gitSync(&paths);
-        RoutineModel routine(&paths, &gitSync);
-        TimersModel timers(&paths, &gitSync);
-        TasksModel tasks(&paths, &gitSync);
+        RoutineModel routine(&paths, nullptr);
+        TasksModel tasks(&paths, nullptr);
         RemindersModel reminders(&paths);
-        NotesModel notes(&paths, &gitSync);
-        result.exitCode = runCheck(paths, gitSync, notes, routine, tasks, timers, reminders,
+        NotesModel notes(&paths, nullptr);
+        result.exitCode = runCheck(paths, gitSync, notes, routine, tasks, reminders,
                                    rest.contains(QStringLiteral("--json")));
         return result;
     }
@@ -442,12 +475,18 @@ Cli::ParseResult Cli::handleArguments(const QStringList &rawArgs)
         GitSync gitSync(&paths);
         TasksModel tasks(&paths, &gitSync);
         result.exitCode = runTasksCli(rest, tasks);
+        waitForPendingSync(gitSync);
         return result;
     }
 
-    if (cmd == QStringLiteral("-s") || cmd == QStringLiteral("--sync")) {
+    if (cmd == QStringLiteral("-s") || cmd == QStringLiteral("--sync")
+        || cmd == QStringLiteral("--sync-bg")) {
+        if (cmd == QStringLiteral("--sync-bg"))
+            QThread::msleep(250);
         GitSync gitSync(&paths);
-        paths.logEvent(QStringLiteral("Force Sync triggered via CLI"));
+        paths.logEvent(cmd == QStringLiteral("--sync-bg")
+                           ? QStringLiteral("Background close sync triggered")
+                           : QStringLiteral("Force Sync triggered via CLI"));
         result.exitCode = gitSync.syncBlocking();
         return result;
     }
@@ -472,6 +511,7 @@ Cli::ParseResult Cli::handleArguments(const QStringList &rawArgs)
             GitSync gitSync(&paths);
             NotesModel notes(&paths, &gitSync);
             result.exitCode = notes.addQuickNote(rest.join(QLatin1Char(' '))) ? 0 : 1;
+            waitForPendingSync(gitSync);
             return result;
         }
         result.guiAction = QStringLiteral("quicknote");
@@ -670,6 +710,7 @@ Cli::ParseResult Cli::handleArguments(const QStringList &rawArgs)
         RemindersModel reminders(&paths);
         HubBackend hub(&paths, &gitSync, nullptr, &routine, &tasks, &reminders);
         hub.runMasterCheck(false);
+        waitForPendingSync(gitSync);
         result.exitCode = 0;
         return result;
     }

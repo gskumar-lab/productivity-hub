@@ -8,7 +8,7 @@ description: >
 
 # `productivity-hub` Agent CLI
 
-All headless commands exit `0` on success and `1` (or `2` for usage errors) with diagnostics on stderr. Pass `--data-dir <path>` to target a specific data root (defaults to the configured Settings path or `~/.productivity-suite`).
+All headless commands exit `0` on success and non-zero (`1` for command/tasks errors, `2` for top-level unknown options) with diagnostics on stderr (or stdout with `--json`). Pass `--data-dir <path>` to target a specific data root (defaults to the configured Settings path or `~/.productivity-suite`).
 
 ## Inspect State
 
@@ -16,7 +16,7 @@ All headless commands exit `0` on success and `1` (or `2` for usage errors) with
 productivity-hub check --json
 ```
 
-Returns JSON with `ok`, `data_dir`, `notes`, `quick_notes`, `routine` (`todo`, `done`, `skipped`, `percent`), `tasks` (`pending`, `today`, `overdue`, `completed`), `checklists`, `presets`, `reminders`, `autosync`, and `git_remote`.
+Returns JSON with `ok`, `data_dir`, `notes`, `quick_notes`, `routine` (`todo`, `done`, `skipped`, `percent`), `tasks` (`pending`, `today`, `overdue`, `completed`, `active_checklists`), `presets`, `reminders`, `autosync`, `master_cron`, and `git_remote`.
 
 ## Manage Native `todo.txt` Tasks
 

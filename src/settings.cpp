@@ -12,6 +12,9 @@ Settings::Settings(const QString &appName, QObject *parent)
     if (m_dataDir == QStringLiteral("."))
         m_dataDir.clear();
     m_activeTab = qBound(0, settings.value(QStringLiteral("ui/activeTab"), 0).toInt(), 5);
+    m_autosyncIntervalMinutes = qBound(0, settings.value(QStringLiteral("sync/intervalMinutes"), 0).toInt(), 120);
+    m_autosyncOnStartupAndClose = settings.value(QStringLiteral("sync/onStartupAndClose"), true).toBool();
+    m_minimizeToTray = settings.value(QStringLiteral("ui/minimizeToTray"), false).toBool();
 }
 
 QString Settings::defaultDataDir()
@@ -46,6 +49,34 @@ void Settings::setActiveTab(int tab)
     emit activeTabChanged();
 }
 
+void Settings::setAutosyncIntervalMinutes(int minutes)
+{
+    const int clamped = qBound(0, minutes, 120);
+    if (clamped == m_autosyncIntervalMinutes)
+        return;
+    m_autosyncIntervalMinutes = clamped;
+    save();
+    emit autosyncIntervalMinutesChanged();
+}
+
+void Settings::setAutosyncOnStartupAndClose(bool enabled)
+{
+    if (enabled == m_autosyncOnStartupAndClose)
+        return;
+    m_autosyncOnStartupAndClose = enabled;
+    save();
+    emit autosyncOnStartupAndCloseChanged();
+}
+
+void Settings::setMinimizeToTray(bool enabled)
+{
+    if (enabled == m_minimizeToTray)
+        return;
+    m_minimizeToTray = enabled;
+    save();
+    emit minimizeToTrayChanged();
+}
+
 void Settings::save() const
 {
     QSettings settings(QSettings::IniFormat, QSettings::UserScope, m_appName, m_appName);
@@ -54,4 +85,7 @@ void Settings::save() const
     else
         settings.setValue(QStringLiteral("storage/dataDir"), m_dataDir);
     settings.setValue(QStringLiteral("ui/activeTab"), m_activeTab);
+    settings.setValue(QStringLiteral("sync/intervalMinutes"), m_autosyncIntervalMinutes);
+    settings.setValue(QStringLiteral("sync/onStartupAndClose"), m_autosyncOnStartupAndClose);
+    settings.setValue(QStringLiteral("ui/minimizeToTray"), m_minimizeToTray);
 }

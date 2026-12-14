@@ -3,10 +3,12 @@
 #include <QDBusConnection>
 #include <QDBusMessage>
 #include <QDateTime>
+#include <QDir>
 #include <QEventLoop>
 #include <QFile>
 #include <QFileInfo>
 #include <QProcess>
+#include <QSaveFile>
 #include <QStandardPaths>
 #include <QTimer>
 #include <QVariantMap>
@@ -129,7 +131,10 @@ QString Notifier::sendWithActions(const QString &title, const QString &body,
         QProcess proc;
         proc.start(notifySend, args);
         if (proc.waitForStarted(3000)) {
-            proc.waitForFinished(waitMs);
+            if (!proc.waitForFinished(waitMs)) {
+                proc.kill();
+                proc.waitForFinished(500);
+            }
             return QString::fromUtf8(proc.readAllStandardOutput()).trimmed();
         }
     }
@@ -197,14 +202,30 @@ bool Notifier::toggleCron(const QString &tag, const QString &cronLine,
 
     QProcess readProc;
     readProc.start(cronExe, {QStringLiteral("-l")});
-    readProc.waitForFinished(3000);
+    if (!readProc.waitForFinished(3000) || readProc.exitStatus() != QProcess::NormalExit) {
+        if (errorOut)
+            *errorOut = tr("Failed to read existing crontab.");
+        return false;
+    }
+    const QString readErr = QString::fromUtf8(readProc.readAllStandardError()).trimmed();
+    if (readProc.exitCode() != 0
+        && !readErr.contains(QStringLiteral("no crontab"), Qt::CaseInsensitive)) {
+        if (errorOut)
+            *errorOut = readErr.isEmpty() ? tr("Failed to read existing crontab.") : readErr;
+        return false;
+    }
     const QString current = QString::fromUtf8(readProc.readAllStandardOutput());
 
-    const QString backupPath =
-        QStringLiteral("/tmp/crontab_backup_%1.bak").arg(QDateTime::currentSecsSinceEpoch());
-    QFile backup(backupPath);
-    if (backup.open(QIODevice::WriteOnly | QIODevice::Truncate))
-        backup.write(current.toUtf8());
+    const QString stateRoot = QStandardPaths::writableLocation(QStandardPaths::GenericStateLocation);
+    if (!stateRoot.isEmpty()) {
+        const QString backupDir = stateRoot + QStringLiteral("/productivity-hub");
+        QDir().mkpath(backupDir);
+        QSaveFile backup(backupDir + QStringLiteral("/crontab.bak"));
+        if (backup.open(QIODevice::WriteOnly)) {
+            backup.write(current.toUtf8());
+            backup.commit();
+        }
+    }
 
     bool added = false;
     const QString updated = toggleCronTagInText(current, tag, cronLine, &added);

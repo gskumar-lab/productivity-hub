@@ -8,8 +8,8 @@ Dialog {
     modal: true
     parent: Overlay.overlay
     anchors.centerIn: parent
-    width: Math.min(Style.dp(720), parent ? parent.width - 48 : 720)
-    height: Math.min(Style.dp(540), parent ? parent.height - 64 : 540)
+    width: Math.min(Style.dp(720), parent ? parent.width - Style.dp(48) : 720)
+    height: Math.min(Style.dp(540), parent ? parent.height - Style.dp(64) : 540)
     padding: Style.padXL()
     closePolicy: Popup.CloseOnEscape
 
@@ -34,6 +34,8 @@ Dialog {
     }
 
     contentItem: ColumnLayout {
+        LayoutMirroring.enabled: Qt.application.layoutDirection === Qt.RightToLeft
+        LayoutMirroring.childrenInherit: true
         spacing: Style.padMD()
 
         Text {
@@ -49,11 +51,22 @@ Dialog {
             spacing: Style.padBase()
 
             ListView {
-                Layout.preferredWidth: Style.dp(280)
+                Layout.preferredWidth: Math.min(Style.dp(260), root.availableWidth * 0.38)
                 Layout.fillHeight: true
                 clip: true
                 spacing: Style.padXS()
                 model: routine.historyDates
+
+                Text {
+                    anchors.centerIn: parent
+                    width: parent.width - Style.padMD() * 2
+                    wrapMode: Text.WordWrap
+                    horizontalAlignment: Text.AlignHCenter
+                    visible: routine.historyDates.length === 0
+                    text: qsTr("No history logged yet.")
+                    color: theme.muted
+                    font.pixelSize: Style.fs(13)
+                }
 
                 delegate: Rectangle {
                     width: ListView.view.width
@@ -113,7 +126,9 @@ Dialog {
                         spacing: Style.padSM()
 
                         Text {
-                            text: modelData.status
+                            text: modelData.status === "DONE" ? qsTr("DONE")
+                                 : modelData.status === "MISSED" ? qsTr("MISSED")
+                                 : qsTr("SKIPPED")
                             color: modelData.status === "DONE" ? theme.green
                                  : modelData.status === "MISSED" ? theme.red : theme.muted
                             font.pixelSize: Style.fs(11)
@@ -131,8 +146,13 @@ Dialog {
 
                 Text {
                     anchors.centerIn: parent
+                    width: parent.width - Style.padMD() * 2
+                    wrapMode: Text.WordWrap
+                    horizontalAlignment: Text.AlignHCenter
                     visible: root.dayDetails.length === 0
-                    text: qsTr("No history logged yet.")
+                    text: routine.historyDates.length === 0
+                          ? qsTr("No history logged yet.")
+                          : qsTr("No entries for selected date.")
                     color: theme.muted
                     font.pixelSize: Style.fs(13)
                 }

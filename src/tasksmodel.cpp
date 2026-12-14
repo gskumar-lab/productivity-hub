@@ -7,6 +7,7 @@
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
+#include <QProcess>
 #include <QRegularExpression>
 #include <QSet>
 #include <QVariantMap>
@@ -279,8 +280,7 @@ void TasksModel::rearmWatcher()
 
 void TasksModel::triggerSync()
 {
-    if (m_gitSync)
-        m_gitSync->autoSync();
+    // Sync runs on app startup, close, and optional interval instead of per-edit.
 }
 
 void TasksModel::reload()
@@ -526,6 +526,16 @@ bool TasksModel::replaceTask(int lineNumber, const QString &newRawText)
     QStringList lines = readTodoLines();
     if (lineNumber < 1 || lineNumber > lines.size())
         return false;
+    for (const TodoItem &cached : m_items) {
+        if (cached.lineNumber == lineNumber) {
+            if (cached.raw != lines.at(lineNumber - 1)) {
+                reload();
+                emit errorOccurred(tr("Task list changed on disk; please retry."));
+                return false;
+            }
+            break;
+        }
+    }
     lines[lineNumber - 1] = clean;
     QString err;
     if (!saveLines(lines, &err)) {
@@ -595,6 +605,16 @@ bool TasksModel::toggleDone(int lineNumber)
     const QDate today = QDate::currentDate();
     const QString todayStr = today.toString(QStringLiteral("yyyy-MM-dd"));
     const QString original = lines.at(lineNumber - 1);
+    for (const TodoItem &cached : m_items) {
+        if (cached.lineNumber == lineNumber) {
+            if (cached.raw != original) {
+                reload();
+                emit errorOccurred(tr("Task list changed on disk; please retry."));
+                return false;
+            }
+            break;
+        }
+    }
     const TodoItem item = parseLine(original, lineNumber);
 
     if (item.done) {
@@ -613,8 +633,10 @@ bool TasksModel::toggleDone(int lineNumber)
             const bool strictFromDue = item.rec.startsWith(QLatin1Char('+'));
             QString nextLine = original;
             if (!item.created.isEmpty()) {
-                nextLine.replace(QRegularExpression(QStringLiteral("\\b%1\\b").arg(QRegularExpression::escape(item.created))),
-                                 todayStr);
+                nextLine.replace(
+                    QRegularExpression(QStringLiteral("^((?:\\([A-Z]\\)\\s+)?)%1\\b")
+                                           .arg(QRegularExpression::escape(item.created))),
+                    QStringLiteral("\\1") + todayStr);
             }
             if (!item.due.isEmpty()) {
                 const QDate oldDue = QDate::fromString(item.due, QStringLiteral("yyyy-MM-dd"));
@@ -644,6 +666,16 @@ bool TasksModel::deleteTask(int lineNumber)
     QStringList lines = readTodoLines();
     if (lineNumber < 1 || lineNumber > lines.size())
         return false;
+    for (const TodoItem &cached : m_items) {
+        if (cached.lineNumber == lineNumber) {
+            if (cached.raw != lines.at(lineNumber - 1)) {
+                reload();
+                emit errorOccurred(tr("Task list changed on disk; please retry."));
+                return false;
+            }
+            break;
+        }
+    }
     lines.removeAt(lineNumber - 1);
     QString err;
     if (!saveLines(lines, &err)) {
@@ -672,10 +704,14 @@ int TasksModel::archiveCompleted()
     if (archived.isEmpty())
         return 0;
 
-    for (const QString &a : archived)
-        CorePaths::appendLine(m_paths->doneFile(), a);
-
     QString err;
+    for (const QString &a : archived) {
+        if (!CorePaths::appendLine(m_paths->doneFile(), a, &err)) {
+            emit errorOccurred(err);
+            return 0;
+        }
+    }
+
     if (!saveLines(remaining, &err)) {
         emit errorOccurred(err);
         return 0;
@@ -719,8 +755,13 @@ int TasksModel::mergeInbox()
             existing << QStringLiteral("%1 %2").arg(todayStr, expanded);
     }
 
-    if (saveLines(existing))
-        CorePaths::writeFileAtomically(inbox, QByteArray());
+    QString err;
+    if (saveLines(existing, &err)) {
+        if (!CorePaths::writeFileAtomically(inbox, QByteArray(), &err))
+            emit errorOccurred(err);
+    } else {
+        emit errorOccurred(err);
+    }
     return inboxLines.size();
 }
 
@@ -976,8 +1017,10 @@ bool TasksModel::toggleChecklistItem(int itemIndex)
     }
 
     const QString path = m_paths->activeChecklistsDir() + QLatin1Char('/') + m_currentChecklistFile;
-    if (!writeSortedChecklist(path, lines))
+    if (!writeSortedChecklist(path, lines)) {
+        emit errorOccurred(tr("Failed to save checklist."));
         return false;
+    }
 
     reloadChecklists();
     triggerSync();
@@ -994,8 +1037,10 @@ bool TasksModel::addChecklistItem(const QString &text)
     lines << QStringLiteral("[ ] ") + text.trimmed();
 
     const QString path = m_paths->activeChecklistsDir() + QLatin1Char('/') + m_currentChecklistFile;
-    if (!writeSortedChecklist(path, lines))
+    if (!writeSortedChecklist(path, lines)) {
+        emit errorOccurred(tr("Failed to save checklist."));
         return false;
+    }
 
     reloadChecklists();
     triggerSync();
@@ -1013,8 +1058,10 @@ bool TasksModel::removeChecklistItem(int itemIndex)
             lines << m_currentChecklistItems.at(i).toMap().value(QStringLiteral("raw")).toString();
     }
     const QString path = m_paths->activeChecklistsDir() + QLatin1Char('/') + m_currentChecklistFile;
-    if (!writeSortedChecklist(path, lines))
+    if (!writeSortedChecklist(path, lines)) {
+        emit errorOccurred(tr("Failed to save checklist."));
         return false;
+    }
 
     reloadChecklists();
     triggerSync();
@@ -1086,7 +1133,7 @@ bool TasksModel::openChecklistInEditor(const QString &activeFileName)
         return false;
     }
     const QString path = m_paths->activeChecklistsDir() + QLatin1Char('/') + QFileInfo(activeFileName).fileName();
-    QStringList cmd = editor.split(QLatin1Char(' '), Qt::SkipEmptyParts);
+    QStringList cmd = QProcess::splitCommand(editor);
     cmd << path;
     QString err;
     if (!CorePaths::launchInTerminal(QStringLiteral("checklist"), cmd, &err)) {

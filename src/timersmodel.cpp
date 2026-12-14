@@ -7,6 +7,7 @@
 #include <QFileInfo>
 #include <QRegularExpression>
 #include <QVariantMap>
+#include <climits>
 
 TimersModel::TimersModel(CorePaths *paths, GitSync *gitSync, QObject *parent)
     : QObject(parent),
@@ -37,37 +38,46 @@ int TimersModel::parseDuration(const QString &input)
     if (trimmed.isEmpty())
         return 0;
 
+    static const QRegularExpression validTokenRe(QStringLiteral("^(?:\\d+\\s*[hms]\\s*)+$"),
+                                                 QRegularExpression::CaseInsensitiveOption);
     static const QRegularExpression reH(QStringLiteral("(\\d+)\\s*h"), QRegularExpression::CaseInsensitiveOption);
     static const QRegularExpression reM(QStringLiteral("(\\d+)\\s*m"), QRegularExpression::CaseInsensitiveOption);
     static const QRegularExpression reS(QStringLiteral("(\\d+)\\s*s"), QRegularExpression::CaseInsensitiveOption);
 
-    int h = 0;
-    int m = 0;
-    int s = 0;
-    bool matchedUnit = false;
-
-    auto sumMatches = [&](const QRegularExpression &re) {
-        int total = 0;
+    qint64 h = 0;
+    qint64 m = 0;
+    qint64 s = 0;
+    auto sumMatches = [&trimmed](const QRegularExpression &re) -> qint64 {
+        qint64 total = 0;
         auto it = re.globalMatch(trimmed);
         while (it.hasNext()) {
-            matchedUnit = true;
-            total += it.next().captured(1).toInt();
+            bool ok = false;
+            const qint64 val = it.next().captured(1).toLongLong(&ok);
+            if (!ok || val > INT_MAX - total)
+                return -1;
+            total += val;
         }
         return total;
     };
 
-    h = sumMatches(reH);
-    m = sumMatches(reM);
-    s = sumMatches(reS);
-
-    if (!matchedUnit) {
+    if (validTokenRe.match(trimmed).hasMatch()) {
+        h = sumMatches(reH);
+        m = sumMatches(reM);
+        s = sumMatches(reS);
+        if (h < 0 || m < 0 || s < 0)
+            return 0;
+    } else {
         bool ok = false;
-        const int mins = trimmed.toInt(&ok);
-        if (ok && mins > 0)
-            m = mins;
+        const qint64 mins = trimmed.toLongLong(&ok);
+        if (!ok || mins <= 0 || mins > INT_MAX / 60)
+            return 0;
+        m = mins;
     }
 
-    return h * 3600 + m * 60 + s;
+    const qint64 totalSecs = h * 3600 + m * 60 + s;
+    if (totalSecs <= 0 || totalSecs > INT_MAX)
+        return 0;
+    return static_cast<int>(totalSecs);
 }
 
 QString TimersModel::formatTime(int seconds)
@@ -380,7 +390,8 @@ void TimersModel::onTick()
 
     if (!anyActive)
         m_tickTimer.stop();
-    updateStatusFiles();
+    if (changed || !anyActive)
+        updateStatusFiles();
     if (changed)
         emit timersChanged();
 }
@@ -492,6 +503,13 @@ bool TimersModel::createPreset(const QString &name, const QString &durationExpr)
         emit errorOccurred(tr("Invalid duration: '%1'").arg(durationExpr));
         return false;
     }
+    for (const QVariant &v : m_presets) {
+        if (v.toMap().value(QStringLiteral("name")).toString().compare(clean, Qt::CaseInsensitive) == 0) {
+            emit errorOccurred(tr("Preset '%1' already exists.").arg(clean));
+            return false;
+        }
+    }
+    const QVariantList prevPresets = m_presets;
     QVariantMap m;
     m.insert(QStringLiteral("name"), clean);
     m.insert(QStringLiteral("seconds"), secs);
@@ -500,18 +518,18 @@ bool TimersModel::createPreset(const QString &name, const QString &durationExpr)
 
     QString err;
     if (!savePresets(&err)) {
+        m_presets = prevPresets;
         emit errorOccurred(err);
         return false;
     }
     emit presetsChanged();
     emit notice(tr("Preset '%1' saved.").arg(clean));
-    if (m_gitSync)
-        m_gitSync->autoSync();
     return true;
 }
 
 bool TimersModel::deletePreset(const QString &name)
 {
+    const QVariantList prevPresets = m_presets;
     bool removed = false;
     for (int i = m_presets.size() - 1; i >= 0; --i) {
         if (m_presets.at(i).toMap().value(QStringLiteral("name")).toString() == name) {
@@ -524,12 +542,11 @@ bool TimersModel::deletePreset(const QString &name)
 
     QString err;
     if (!savePresets(&err)) {
+        m_presets = prevPresets;
         emit errorOccurred(err);
         return false;
     }
     emit presetsChanged();
     emit notice(tr("Deleted preset '%1'.").arg(name));
-    if (m_gitSync)
-        m_gitSync->autoSync();
     return true;
 }

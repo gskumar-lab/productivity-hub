@@ -10,8 +10,10 @@ Item {
     property var shortcuts: [
         { key: "?", desc: qsTr("Toggle this cheat sheet") },
         { key: "1 – 6", desc: qsTr("Switch workspace tab") },
+        { key: "Ctrl + Shift + N", desc: qsTr("Open Quick Note capture") },
+        { key: "Ctrl + S", desc: qsTr("Save current note (Notes tab)") },
+        { key: "Space / Enter", desc: qsTr("Complete selected task (Routine tab)") },
         { key: "Q", desc: qsTr("Quit application") },
-        { key: "Space", desc: qsTr("Primary action in active tab") },
         { key: "Ctrl +", desc: qsTr("Increase UI text size") },
         { key: "Ctrl -", desc: qsTr("Decrease UI text size") },
         { key: "Ctrl 0", desc: qsTr("Reset UI text size") },
@@ -69,11 +71,15 @@ Item {
         border.color: theme.border
         border.width: 1
 
-        ColumnLayout {
-            id: cardCol
+        ScrollView {
             anchors.fill: parent
             anchors.margins: Style.padXL()
-            spacing: Style.padBase()
+            clip: true
+
+            ColumnLayout {
+                id: cardCol
+                width: parent.width
+                spacing: Style.padBase()
 
             RowLayout {
                 Layout.fillWidth: true
@@ -141,6 +147,7 @@ Item {
                         }
                     }
                 }
+            }
             }
         }
     }

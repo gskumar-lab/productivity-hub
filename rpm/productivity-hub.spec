@@ -1,5 +1,5 @@
 Name:           productivity-hub
-Version:        0.1.0
+Version:        0.2.0
 Release:        1%{?dist}
 Summary:        Unified keyboard-driven productivity hub
 
@@ -48,5 +48,8 @@ install -Dm644 pkgbuild/%{name}.svg %{buildroot}%{_datadir}/icons/hicolor/scalab
 %{_datadir}/icons/hicolor/scalable/apps/%{name}.svg
 
 %changelog
+* Mon Dec 14 2026 G S Kumar <gskumar25792@gmail.com> - 0.2.0-1
+- Reliability, security, UI/UX, tray, date picker, and background sync improvements
+
 * Wed Dec 02 2026 G S Kumar <gskumar25792@gmail.com> - 0.1.0-1
 - Initial release

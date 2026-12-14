@@ -8,8 +8,8 @@ Dialog {
     modal: true
     parent: Overlay.overlay
     anchors.centerIn: parent
-    width: Math.min(Style.dp(580), parent ? parent.width - 48 : 580)
-    height: Math.min(Style.dp(540), parent ? parent.height - 64 : 540)
+    width: Math.min(Style.dp(580), parent ? parent.width - Style.dp(48) : 580)
+    height: Math.min(Style.dp(540), parent ? parent.height - Style.dp(64) : 540)
     padding: Style.padXL()
     closePolicy: Popup.CloseOnEscape
 
@@ -21,6 +21,8 @@ Dialog {
     }
 
     contentItem: ColumnLayout {
+        LayoutMirroring.enabled: Qt.application.layoutDirection === Qt.RightToLeft
+        LayoutMirroring.childrenInherit: true
         spacing: Style.padMD()
 
         Text {
@@ -31,18 +33,21 @@ Dialog {
         }
 
         ScrollView {
+            id: analyticsScroll
             Layout.fillWidth: true
             Layout.fillHeight: true
             clip: true
 
             ColumnLayout {
-                width: parent.width
+                width: analyticsScroll.availableWidth
                 spacing: Style.padBase()
 
                 Text { text: qsTr("Most Completed Tasks"); color: theme.green; font.pixelSize: Style.fs(14); font.bold: true }
                 Repeater {
                     model: routine.topCompleted
                     delegate: Text {
+                        Layout.fillWidth: true
+                        elide: Text.ElideRight
                         text: qsTr("%1 (%2 times)").arg(modelData.task).arg(modelData.count)
                         color: theme.foreground
                         font.pixelSize: Style.fs(13)
@@ -59,6 +64,8 @@ Dialog {
                 Repeater {
                     model: routine.topMissed
                     delegate: Text {
+                        Layout.fillWidth: true
+                        elide: Text.ElideRight
                         text: qsTr("%1 (%2 times)").arg(modelData.task).arg(modelData.count)
                         color: theme.foreground
                         font.pixelSize: Style.fs(13)
@@ -75,16 +82,26 @@ Dialog {
                 Repeater {
                     model: routine.topSkipped
                     delegate: Text {
+                        Layout.fillWidth: true
+                        elide: Text.ElideRight
                         text: qsTr("%1 (%2 times)").arg(modelData.task).arg(modelData.count)
                         color: theme.foreground
                         font.pixelSize: Style.fs(13)
                     }
+                }
+                Text {
+                    visible: routine.topSkipped.length === 0
+                    text: qsTr("No skipped tasks logged.")
+                    color: theme.muted
+                    font.pixelSize: Style.fs(12)
                 }
 
                 Text { text: qsTr("Current Streaks (Consecutive Completed Days)"); color: theme.yellow; font.pixelSize: Style.fs(14); font.bold: true }
                 Repeater {
                     model: routine.streaks
                     delegate: Text {
+                        Layout.fillWidth: true
+                        elide: Text.ElideRight
                         text: qsTr("%1 days — %2").arg(modelData.days).arg(modelData.task)
                         color: theme.foreground
                         font.pixelSize: Style.fs(13)

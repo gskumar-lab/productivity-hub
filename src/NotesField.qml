@@ -19,7 +19,7 @@ TextArea {
     wrapMode: TextEdit.Wrap
 
     background: Rectangle {
-        color: Qt.rgba(1, 1, 1, 0.04)
+        color: theme.isDark ? Qt.rgba(1, 1, 1, 0.04) : Qt.rgba(0, 0, 0, 0.04)
         radius: Math.min(4, theme.radius)
         border.width: 1
         border.color: control.activeFocus ? theme.accent : theme.border

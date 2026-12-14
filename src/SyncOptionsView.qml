@@ -36,12 +36,13 @@ Item {
 
             // Left Column: Data Folder, Git Sync & Master Options
             ScrollView {
-                Layout.preferredWidth: Math.max(Style.dp(420), parent.width * 0.48)
+                id: settingsScroll
+                Layout.preferredWidth: Math.min(Style.dp(460), root.width * 0.48)
                 Layout.fillHeight: true
                 clip: true
 
                 ColumnLayout {
-                    width: parent.width - Style.padSM()
+                    width: settingsScroll.availableWidth
                     spacing: Style.padBase()
 
                     // Data Folder Setting Card
@@ -126,6 +127,106 @@ Item {
                                 }
                             }
 
+                            Flow {
+                                visible: paths.autosyncEnabled
+                                Layout.fillWidth: true
+                                spacing: Style.padMD()
+
+                                RowLayout {
+                                    spacing: Style.padXS()
+                                    height: Style.dp(38)
+
+                                    Rectangle {
+                                        width: Style.dp(20)
+                                        height: Style.dp(20)
+                                        radius: Math.min(4, theme.radius)
+                                        color: settings && settings.autosyncOnStartupAndClose ? theme.accent : "transparent"
+                                        border.width: startupCheckFocus.activeFocus ? 2 : 1
+                                        border.color: startupCheckFocus.activeFocus ? theme.foreground
+                                                    : (settings && settings.autosyncOnStartupAndClose ? theme.accent : theme.border)
+
+                                        Text {
+                                            anchors.centerIn: parent
+                                            visible: settings && settings.autosyncOnStartupAndClose
+                                            text: "✔"
+                                            color: theme.accentForeground
+                                            font.pixelSize: Style.fs(12)
+                                            font.bold: true
+                                        }
+
+                                        MouseArea {
+                                            id: startupCheckFocus
+                                            anchors.fill: parent
+                                            cursorShape: Qt.PointingHandCursor
+                                            activeFocusOnTab: true
+                                            onClicked: {
+                                                if (settings)
+                                                    settings.autosyncOnStartupAndClose = !settings.autosyncOnStartupAndClose;
+                                            }
+                                            Keys.onSpacePressed: clicked(null)
+                                            Keys.onReturnPressed: clicked(null)
+                                        }
+                                    }
+
+                                    Text {
+                                        text: qsTr("Sync on startup & close")
+                                        color: theme.foreground
+                                        font.pixelSize: Style.fs(13)
+
+                                        MouseArea {
+                                            anchors.fill: parent
+                                            cursorShape: Qt.PointingHandCursor
+                                            onClicked: {
+                                                if (settings)
+                                                    settings.autosyncOnStartupAndClose = !settings.autosyncOnStartupAndClose;
+                                            }
+                                        }
+                                    }
+                                }
+
+                                RowLayout {
+                                    spacing: Style.padXS()
+
+                                    Text {
+                                        text: qsTr("Interval:")
+                                        color: theme.muted
+                                        font.pixelSize: Style.fs(13)
+                                    }
+
+                                    ThemedComboBox {
+                                        id: syncIntervalCombo
+                                        width: Style.dp(120)
+                                        textRole: "label"
+                                        valueRole: "mins"
+                                        model: [
+                                            { mins: 0, label: qsTr("Off") },
+                                            { mins: 1, label: qsTr("1 min") },
+                                            { mins: 2, label: qsTr("2 min") },
+                                            { mins: 5, label: qsTr("5 min") },
+                                            { mins: 10, label: qsTr("10 min") },
+                                            { mins: 15, label: qsTr("15 min") },
+                                            { mins: 30, label: qsTr("30 min") },
+                                            { mins: 45, label: qsTr("45 min") },
+                                            { mins: 60, label: qsTr("1 hour") },
+                                            { mins: 90, label: qsTr("1.5 hours") },
+                                            { mins: 120, label: qsTr("2 hours") }
+                                        ]
+                                        currentIndex: {
+                                            var target = settings ? settings.autosyncIntervalMinutes : 0;
+                                            for (var i = 0; i < model.length; ++i) {
+                                                if (model[i].mins === target)
+                                                    return i;
+                                            }
+                                            return 0;
+                                        }
+                                        onActivated: {
+                                            if (settings)
+                                                settings.autosyncIntervalMinutes = currentValue;
+                                        }
+                                    }
+                                }
+                            }
+
                             Text {
                                 Layout.fillWidth: true
                                 text: gitSync.statusText
@@ -142,6 +243,7 @@ Item {
                                     Layout.fillWidth: true
                                     text: gitSync.remoteUrl
                                     placeholderText: qsTr("Git Remote URL (e.g. git@github.com:user/repo.git)")
+                                    onAccepted: gitSync.setRemoteUrl(remoteField.text, false)
                                 }
                                 FlatButton {
                                     text: qsTr("Set Remote")
@@ -219,6 +321,57 @@ Item {
                             }
                         }
                     }
+
+                    // Window & Tray Card
+                    Rectangle {
+                        Layout.fillWidth: true
+                        implicitHeight: trayCol.implicitHeight + Style.padBase() * 2
+                        color: theme.cardBackground
+                        radius: Math.min(8, theme.radius)
+                        border.color: theme.border
+                        border.width: 1
+
+                        ColumnLayout {
+                            id: trayCol
+                            anchors.fill: parent
+                            anchors.margins: Style.padBase()
+                            spacing: Style.padSM()
+
+                            Text {
+                                text: qsTr("Window & System Tray")
+                                color: theme.foreground
+                                font.pixelSize: Style.fs(16)
+                                font.bold: true
+                            }
+
+                            RowLayout {
+                                Layout.fillWidth: true
+                                spacing: Style.padSM()
+
+                                ChoiceButton {
+                                    text: settings && settings.minimizeToTray
+                                          ? qsTr("Minimize to Tray on Close: ON")
+                                          : qsTr("Minimize to Tray on Close: OFF")
+                                    active: settings && settings.minimizeToTray
+                                    enabled: trayAvailable
+                                    onClicked: {
+                                        if (settings)
+                                            settings.minimizeToTray = !settings.minimizeToTray;
+                                    }
+                                }
+
+                                Text {
+                                    Layout.fillWidth: true
+                                    text: trayAvailable
+                                          ? qsTr("Closing the window hides it to the system tray; press 'Q' to quit.")
+                                          : qsTr("System tray is not available in this desktop session.")
+                                    color: theme.muted
+                                    font.pixelSize: Style.fs(12)
+                                    wrapMode: Text.WordWrap
+                                }
+                            }
+                        }
+                    }
                 }
             }
 
@@ -271,8 +424,11 @@ Item {
                                 implicitWidth: mChip.implicitWidth
                                 implicitHeight: mChip.implicitHeight
                                 cursorShape: Qt.PointingHandCursor
+                                activeFocusOnTab: true
                                 onClicked: root.manualTopic = modelData.id
-                                Chip { id: mChip; text: modelData.label; active: root.manualTopic === modelData.id }
+                                Keys.onReturnPressed: root.manualTopic = modelData.id
+                                Keys.onSpacePressed: root.manualTopic = modelData.id
+                                Chip { id: mChip; text: modelData.label; active: root.manualTopic === modelData.id; focused: parent.activeFocus }
                             }
                         }
                     }

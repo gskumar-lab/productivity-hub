@@ -23,6 +23,13 @@ ApplicationWindow {
     property bool helpVisible: false
     property int currentTab: settings ? settings.activeTab : 0
 
+    onClosing: function(close) {
+        if (settings && settings.minimizeToTray && trayAvailable) {
+            close.accepted = false;
+            mainWindow.hide();
+        }
+    }
+
     readonly property bool textInputFocused: {
         var item = mainWindow.activeFocusItem;
         return item instanceof TextInput || item instanceof TextEdit;
@@ -30,7 +37,8 @@ ApplicationWindow {
     readonly property bool modalDialogOpen: helpVisible || confirmDialog.visible
                                           || quickNotePopup.visible
                                           || routineView.modalOpen || tasksView.modalOpen
-                                          || notesView.modalOpen
+                                          || notesView.modalOpen || timersView.modalOpen
+                                          || remindersView.modalOpen
     readonly property bool shortcutBlocked: textInputFocused || modalDialogOpen
 
     function switchTab(index) {
@@ -131,16 +139,31 @@ ApplicationWindow {
         function onErrorOccurred(msg) { toast.show(msg, 4000, true); }
     }
 
+    Connections {
+        target: gitSync
+        function onFinished(ok, message) {
+            if (message && message !== "")
+                toast.show(message, ok ? 3000 : 5000, !ok);
+        }
+        function onRemoteUrlRequired() {
+            toast.show(qsTr("Git remote URL required. Configure it in Settings."), 4000, true);
+        }
+        function onConflictDetected() {
+            toast.show(qsTr("Sync conflict detected. Resolve it in Settings."), 5000, true);
+        }
+    }
+
     Shortcut {
         sequence: "Ctrl+Shift+N"
         context: Qt.ApplicationShortcut
+        enabled: !mainWindow.modalDialogOpen
         onActivated: quickNotePopup.openCapture()
     }
 
     Shortcut {
         sequence: "?"
         context: Qt.ApplicationShortcut
-        enabled: !mainWindow.textInputFocused && !confirmDialog.visible
+        enabled: !mainWindow.shortcutBlocked
         onActivated: mainWindow.helpVisible = !mainWindow.helpVisible
     }
 
@@ -154,11 +177,9 @@ ApplicationWindow {
     Shortcut {
         sequence: "Space"
         context: Qt.ApplicationShortcut
-        enabled: !mainWindow.shortcutBlocked
-        onActivated: {
-            if (mainWindow.currentTab === 1)
-                routineView.primaryAction();
-        }
+        enabled: !mainWindow.shortcutBlocked && mainWindow.currentTab === 1
+                 && !(mainWindow.activeFocusItem instanceof AbstractButton)
+        onActivated: routineView.primaryAction()
     }
 
     Shortcut {

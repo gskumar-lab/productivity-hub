@@ -8,6 +8,7 @@ Item {
 
     property bool activeTab: false
     property int pendingCancelId: -1
+    readonly property bool modalOpen: confirmCancelReminder.visible
 
     function focusInput() {
         timeField.forceActiveFocus();
@@ -39,6 +40,7 @@ Item {
                         color: theme.foreground
                         font.pixelSize: Style.fs(18)
                         font.bold: true
+                        elide: Text.ElideRight
                         Layout.fillWidth: true
                     }
                     FlatButton {
@@ -115,16 +117,19 @@ Item {
 
                     delegate: Rectangle {
                         width: ListView.view.width
-                        height: Style.dp(48)
+                        implicitHeight: remRow.implicitHeight + Style.padSM() * 2
                         radius: Math.min(4, theme.radius)
                         color: theme.darkerBackground
                         border.color: theme.border
                         border.width: 1
 
                         RowLayout {
+                            id: remRow
                             anchors.fill: parent
                             anchors.leftMargin: Style.padMD()
                             anchors.rightMargin: Style.padSM()
+                            anchors.topMargin: Style.padSM()
+                            anchors.bottomMargin: Style.padSM()
                             spacing: Style.padMD()
 
                             Chip {

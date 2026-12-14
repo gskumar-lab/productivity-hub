@@ -11,10 +11,39 @@
 #include <QFileInfo>
 #include <QGuiApplication>
 #include <QHash>
+#include <QProcess>
 #include <QRegularExpression>
 #include <QSet>
 #include <QVariantMap>
 #include <algorithm>
+
+namespace {
+bool resolveSafeNotePath(const QString &notesDir, const QString &relPath, QString *absOut)
+{
+    if (notesDir.isEmpty() || relPath.isEmpty())
+        return false;
+    if (QDir::isAbsolutePath(relPath))
+        return false;
+    const QString cleaned = QDir::cleanPath(relPath);
+    if (cleaned.isEmpty() || cleaned == QStringLiteral(".")
+        || cleaned == QStringLiteral("..")
+        || cleaned.startsWith(QStringLiteral("../"))) {
+        return false;
+    }
+    const QDir root(notesDir);
+    const QString candidate = root.filePath(cleaned);
+    const QString rootCanon = QFileInfo(root.absolutePath()).canonicalFilePath();
+    const QString targetCanon = QFileInfo(candidate).canonicalFilePath();
+    if (!rootCanon.isEmpty() && !targetCanon.isEmpty()) {
+        const QString prefix = rootCanon.endsWith(QLatin1Char('/')) ? rootCanon : (rootCanon + QLatin1Char('/'));
+        if (!targetCanon.startsWith(prefix))
+            return false;
+    }
+    if (absOut)
+        *absOut = candidate;
+    return true;
+}
+} // namespace
 
 NotesModel::NotesModel(CorePaths *paths, GitSync *gitSync, QObject *parent)
     : QObject(parent),
@@ -216,8 +245,7 @@ void NotesModel::rearmWatcher()
 
 void NotesModel::triggerSync()
 {
-    if (m_gitSync)
-        m_gitSync->autoSync();
+    // Sync runs on app startup, close, and optional interval instead of per-edit.
 }
 
 QStringList NotesModel::notes() const
@@ -295,6 +323,25 @@ void NotesModel::runSearch()
         if (m_searchResults.size() >= 250)
             break;
     }
+
+    if (m_searchResults.size() < 250 && QFileInfo::exists(m_paths->quickNotesFile())) {
+        QFile qf(m_paths->quickNotesFile());
+        if (qf.open(QIODevice::ReadOnly | QIODevice::Text)) {
+            int lineNum = 0;
+            while (!qf.atEnd() && m_searchResults.size() < 250) {
+                ++lineNum;
+                const QString line = QString::fromUtf8(qf.readLine()).trimmed();
+                if (line.contains(needle, Qt::CaseInsensitive)) {
+                    QVariantMap m;
+                    m.insert(QStringLiteral("relPath"), QStringLiteral("quick-notes.txt"));
+                    m.insert(QStringLiteral("isQuickNote"), true);
+                    m.insert(QStringLiteral("line"), lineNum);
+                    m.insert(QStringLiteral("text"), line);
+                    m_searchResults << m;
+                }
+            }
+        }
+    }
     emit searchChanged();
 }
 
@@ -324,7 +371,11 @@ void NotesModel::openNote(const QString &relPath, int lineNumber)
 {
     if (!m_paths || relPath.isEmpty())
         return;
-    const QString fullPath = QDir(m_paths->notesDir()).filePath(relPath);
+    QString fullPath;
+    if (!resolveSafeNotePath(m_paths->notesDir(), relPath, &fullPath)) {
+        emit errorOccurred(tr("Invalid note path: %1").arg(relPath));
+        return;
+    }
     QFile f(fullPath);
     if (!f.open(QIODevice::ReadOnly | QIODevice::Text)) {
         emit errorOccurred(tr("Cannot open note: %1").arg(relPath));
@@ -387,7 +438,11 @@ bool NotesModel::saveCurrentNote(const QString &content)
 {
     if (!m_paths || m_currentNotePath.isEmpty())
         return false;
-    const QString absPath = QDir(m_paths->notesDir()).filePath(m_currentNotePath);
+    QString absPath;
+    if (!resolveSafeNotePath(m_paths->notesDir(), m_currentNotePath, &absPath)) {
+        emit errorOccurred(tr("Invalid note path: %1").arg(m_currentNotePath));
+        return false;
+    }
     QString err;
     if (!CorePaths::writeFileAtomically(absPath, content.toUtf8(), &err)) {
         emit errorOccurred(err);
@@ -406,7 +461,11 @@ bool NotesModel::deleteNote(const QString &relPath)
 {
     if (!m_paths || relPath.isEmpty())
         return false;
-    const QString absPath = QDir(m_paths->notesDir()).filePath(relPath);
+    QString absPath;
+    if (!resolveSafeNotePath(m_paths->notesDir(), relPath, &absPath)) {
+        emit errorOccurred(tr("Invalid note path: %1").arg(relPath));
+        return false;
+    }
     if (!QFile::remove(absPath)) {
         emit errorOccurred(tr("Failed to delete %1").arg(relPath));
         return false;
@@ -432,8 +491,12 @@ bool NotesModel::openNoteInEditor(const QString &relPath, int lineNumber)
         emit errorOccurred(tr("No text editor ($EDITOR) found."));
         return false;
     }
-    const QString absPath = QDir(m_paths->notesDir()).filePath(relPath);
-    QStringList cmd = editor.split(QLatin1Char(' '), Qt::SkipEmptyParts);
+    QString absPath;
+    if (!resolveSafeNotePath(m_paths->notesDir(), relPath, &absPath)) {
+        emit errorOccurred(tr("Invalid note path: %1").arg(relPath));
+        return false;
+    }
+    QStringList cmd = QProcess::splitCommand(editor);
     if (lineNumber > 0)
         cmd << QStringLiteral("+%1").arg(lineNumber);
     cmd << absPath;
@@ -451,8 +514,10 @@ bool NotesModel::addQuickNote(const QString &text)
     if (!m_paths)
         return false;
     const QString clean = text.trimmed();
-    if (clean.isEmpty())
+    if (clean.isEmpty()) {
+        emit errorOccurred(tr("Quick note cannot be empty."));
         return false;
+    }
 
     const QString stamp = QDateTime::currentDateTime().toString(QStringLiteral("yyyy-MM-dd HH:mm:ss"));
     const QString line = QStringLiteral("%1 - %2").arg(stamp, clean);
@@ -481,12 +546,16 @@ bool NotesModel::copyQuickNote(const QString &rawLine)
 
 bool NotesModel::editQuickNote(const QString &rawLine, const QString &newText)
 {
-    if (!m_paths || rawLine.isEmpty() || newText.trimmed().isEmpty())
+    if (!m_paths || rawLine.isEmpty() || newText.trimmed().isEmpty()) {
+        emit errorOccurred(tr("Quick note cannot be empty."));
         return false;
+    }
 
     QFile f(m_paths->quickNotesFile());
-    if (!f.open(QIODevice::ReadOnly | QIODevice::Text))
+    if (!f.open(QIODevice::ReadOnly | QIODevice::Text)) {
+        emit errorOccurred(tr("Failed to open quick notes file."));
         return false;
+    }
 
     QStringList lines;
     bool replaced = false;
@@ -532,8 +601,10 @@ bool NotesModel::deleteQuickNote(const QString &rawLine)
     if (!m_paths || rawLine.isEmpty())
         return false;
     QFile f(m_paths->quickNotesFile());
-    if (!f.open(QIODevice::ReadOnly | QIODevice::Text))
+    if (!f.open(QIODevice::ReadOnly | QIODevice::Text)) {
+        emit errorOccurred(tr("Failed to open quick notes file."));
         return false;
+    }
 
     QStringList lines;
     bool removed = false;
@@ -576,7 +647,7 @@ bool NotesModel::openQuickNotesInEditor()
         emit errorOccurred(tr("No text editor ($EDITOR) found."));
         return false;
     }
-    QStringList cmd = editor.split(QLatin1Char(' '), Qt::SkipEmptyParts);
+    QStringList cmd = QProcess::splitCommand(editor);
     cmd << m_paths->quickNotesFile();
     QString err;
     if (!CorePaths::launchInTerminal(QStringLiteral("quick-notes"), cmd, &err)) {

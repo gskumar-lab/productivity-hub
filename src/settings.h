@@ -9,6 +9,9 @@ class Settings : public QObject {
     Q_OBJECT
     Q_PROPERTY(QString dataDir READ dataDir WRITE setDataDir NOTIFY dataDirChanged)
     Q_PROPERTY(int activeTab READ activeTab WRITE setActiveTab NOTIFY activeTabChanged)
+    Q_PROPERTY(int autosyncIntervalMinutes READ autosyncIntervalMinutes WRITE setAutosyncIntervalMinutes NOTIFY autosyncIntervalMinutesChanged)
+    Q_PROPERTY(bool autosyncOnStartupAndClose READ autosyncOnStartupAndClose WRITE setAutosyncOnStartupAndClose NOTIFY autosyncOnStartupAndCloseChanged)
+    Q_PROPERTY(bool minimizeToTray READ minimizeToTray WRITE setMinimizeToTray NOTIFY minimizeToTrayChanged)
 
 public:
     explicit Settings(const QString &appName = QStringLiteral("productivity-hub"),
@@ -20,11 +23,23 @@ public:
     int activeTab() const { return m_activeTab; }
     void setActiveTab(int tab);
 
+    int autosyncIntervalMinutes() const { return m_autosyncIntervalMinutes; }
+    void setAutosyncIntervalMinutes(int minutes);
+
+    bool autosyncOnStartupAndClose() const { return m_autosyncOnStartupAndClose; }
+    void setAutosyncOnStartupAndClose(bool enabled);
+
+    bool minimizeToTray() const { return m_minimizeToTray; }
+    void setMinimizeToTray(bool enabled);
+
     static QString defaultDataDir();
 
 signals:
     void dataDirChanged();
     void activeTabChanged();
+    void autosyncIntervalMinutesChanged();
+    void autosyncOnStartupAndCloseChanged();
+    void minimizeToTrayChanged();
 
 private:
     void save() const;
@@ -32,4 +47,7 @@ private:
     QString m_appName;
     QString m_dataDir;
     int m_activeTab = 0;
+    int m_autosyncIntervalMinutes = 0;
+    bool m_autosyncOnStartupAndClose = true;
+    bool m_minimizeToTray = false;
 };

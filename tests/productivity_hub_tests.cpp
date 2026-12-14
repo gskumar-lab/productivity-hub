@@ -2,13 +2,16 @@
 #include <QFile>
 #include <QLockFile>
 #include <QProcess>
+#include <QQmlApplicationEngine>
+#include <QQmlContext>
+#include <QQuickStyle>
 #include <QStandardPaths>
 #include <QTemporaryDir>
 #include <QtTest>
 
 #include "cli.h"
 #include "corepaths.h"
-#include "filepicker.h"
+#include "portalfilepicker.h"
 #include "gitsync.h"
 #include "hubbackend.h"
 #include "notesmodel.h"
@@ -227,6 +230,7 @@ private slots:
     {
         QTemporaryDir dir;
         CorePaths paths(nullptr, dir.path());
+        RoutineModel model(&paths);
 
         // Write master tasks covering untagged, @Daily, @Weekday, @Weekend, @Wed
         writeFile(paths.routineDir() + QStringLiteral("/master.txt"),
@@ -249,11 +253,10 @@ private slots:
         writeFile(paths.routineDir() + QStringLiteral("/done.txt"), "Evening walk\n");
         writeFile(paths.routineDir() + QStringLiteral("/todo.txt"), "Missed yesterday\n");
 
-        RoutineModel model(&paths);
         // Rollover on explicit Wednesday (2026-12-02)
         const QDate wednesday(2026, 12, 2);
         model.checkRollover(wednesday);
-        model.syncTodo(wednesday);
+        model.reload();
 
         // Verify Saturday vs Wednesday filtering
         const QDate saturday(2026, 12, 5);
@@ -496,6 +499,108 @@ private slots:
 
         // Skill file embedded in QRC
         QVERIFY(QFileInfo::exists(QStringLiteral(":/skill/SKILL.md")));
+
+        // CLI tasks subcommands (pri, depri, done, archive) and -q quicknote
+        QCOMPARE(Cli::handleArguments({QStringLiteral("productivity-hub"), QStringLiteral("--data-dir"), dir.path(),
+                                       QStringLiteral("tasks"), QStringLiteral("pri"), QStringLiteral("1"), QStringLiteral("A")}).exitCode, 0);
+        QCOMPARE(Cli::handleArguments({QStringLiteral("productivity-hub"), QStringLiteral("--data-dir"), dir.path(),
+                                       QStringLiteral("tasks"), QStringLiteral("depri"), QStringLiteral("1")}).exitCode, 0);
+        QCOMPARE(Cli::handleArguments({QStringLiteral("productivity-hub"), QStringLiteral("--data-dir"), dir.path(),
+                                       QStringLiteral("tasks"), QStringLiteral("done"), QStringLiteral("1")}).exitCode, 0);
+        QCOMPARE(Cli::handleArguments({QStringLiteral("productivity-hub"), QStringLiteral("--data-dir"), dir.path(),
+                                       QStringLiteral("tasks"), QStringLiteral("archive")}).exitCode, 0);
+        QCOMPARE(Cli::handleArguments({QStringLiteral("productivity-hub"), QStringLiteral("--data-dir"), dir.path(),
+                                       QStringLiteral("-q"), QStringLiteral("CLI quick note")}).exitCode, 0);
+    }
+
+    void securityAndRegressionChecks()
+    {
+        QTemporaryDir dir;
+        CorePaths paths(nullptr, dir.path());
+
+        // 1. TimersModel: reject trailing garbage & overflow, reject duplicate preset, test active lifecycle
+        QCOMPARE(TimersModel::parseDuration(QStringLiteral("10m foo")), 0);
+        QCOMPARE(TimersModel::parseDuration(QStringLiteral("999999999999999h")), 0);
+        TimersModel timers(&paths);
+        QVERIFY(timers.createPreset(QStringLiteral("Focus"), QStringLiteral("25m")));
+        QVERIFY(!timers.createPreset(QStringLiteral("focus"), QStringLiteral("30m")));
+        const int cdId = timers.startCountdown(QStringLiteral("10m"), QStringLiteral("Test CD"));
+        QVERIFY(cdId > 0);
+        QVERIFY(timers.hasRunning());
+        timers.togglePause(cdId);
+        timers.resetTimer(cdId);
+        timers.stopTimer(cdId);
+        const int swId = timers.startStopwatch();
+        QVERIFY(swId > 0);
+        timers.lapStopwatch(swId);
+        timers.stopTimer(swId);
+        const int pomoId = timers.startPomodoro(QStringLiteral("25m"), QStringLiteral("5m"));
+        QVERIFY(pomoId > 0);
+        timers.skipTimer(pomoId);
+        timers.stopTimer(pomoId);
+
+        // 2. RemindersModel: overflow & locale-invariant AM/PM
+        int secs = 0;
+        QString label;
+        QVERIFY(!RemindersModel::parseReminderTime(QStringLiteral("99999999999999h"), &secs, &label));
+        QVERIFY(RemindersModel::parseReminderTime(QStringLiteral("2:30pm"), &secs, &label,
+                                                  QDateTime(QDate(2026, 12, 14), QTime(10, 0))));
+        QCOMPARE(secs, 4 * 3600 + 30 * 60);
+
+        // 3. NotesModel: reject path traversal in openNote / deleteNote
+        NotesModel notes(&paths);
+        QSignalSpy noteErrSpy(&notes, &NotesModel::errorOccurred);
+        notes.openNote(QStringLiteral("../../etc/passwd"));
+        QVERIFY(noteErrSpy.count() >= 1);
+        QVERIFY(notes.currentNotePath().isEmpty());
+        QVERIFY(!notes.deleteNote(QStringLiteral("/etc/passwd")));
+
+        // 4. TasksModel: recurring task where created == due advances due: without clobbering
+        const QString todayStr = QDate::currentDate().toString(QStringLiteral("yyyy-MM-dd"));
+        const QString tomorrowStr = QDate::currentDate().addDays(1).toString(QStringLiteral("yyyy-MM-dd"));
+        writeFile(paths.todoFile(),
+                  QStringLiteral("%1 Daily standup due:%1 rec:1d\n").arg(todayStr).toUtf8());
+        TasksModel tasks(&paths);
+        QVERIFY(tasks.toggleDone(1));
+        QFile todoF(paths.todoFile());
+        QVERIFY(todoF.open(QIODevice::ReadOnly));
+        const QString todoContent = QString::fromUtf8(todoF.readAll());
+        QVERIFY(todoContent.contains(QStringLiteral("due:") + tomorrowStr));
+    }
+
+    void qmlShellLoadsWithoutErrors()
+    {
+        QTemporaryDir dir;
+        QQuickStyle::setStyle(QStringLiteral("Material"));
+        Translator translator;
+        Settings settings;
+        CorePaths paths(&settings, dir.path());
+        PortalFilePicker filePicker;
+        GitSync gitSync(&paths);
+        RoutineModel routine(&paths, &gitSync);
+        TimersModel timers(&paths, &gitSync);
+        TasksModel tasksModel(&paths, &gitSync);
+        RemindersModel reminders(&paths);
+        NotesModel notesModel(&paths, &gitSync);
+        HubBackend hub(&paths, &gitSync, &filePicker, &routine, &tasksModel, &reminders);
+        Theme theme(QStringLiteral("productivity-hub"));
+
+        QQmlApplicationEngine engine;
+        engine.rootContext()->setContextProperty(QStringLiteral("translator"), &translator);
+        engine.rootContext()->setContextProperty(QStringLiteral("theme"), &theme);
+        engine.rootContext()->setContextProperty(QStringLiteral("settings"), &settings);
+        engine.rootContext()->setContextProperty(QStringLiteral("paths"), &paths);
+        engine.rootContext()->setContextProperty(QStringLiteral("gitSync"), &gitSync);
+        engine.rootContext()->setContextProperty(QStringLiteral("routine"), &routine);
+        engine.rootContext()->setContextProperty(QStringLiteral("timers"), &timers);
+        engine.rootContext()->setContextProperty(QStringLiteral("tasksModel"), &tasksModel);
+        engine.rootContext()->setContextProperty(QStringLiteral("reminders"), &reminders);
+        engine.rootContext()->setContextProperty(QStringLiteral("notesModel"), &notesModel);
+        engine.rootContext()->setContextProperty(QStringLiteral("hub"), &hub);
+        engine.rootContext()->setContextProperty(QStringLiteral("trayAvailable"), false);
+
+        engine.load(QUrl(QStringLiteral("qrc:/Main.qml")));
+        QVERIFY(!engine.rootObjects().isEmpty());
     }
 
 private:

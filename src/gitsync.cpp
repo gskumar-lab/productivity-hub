@@ -119,24 +119,30 @@ void GitSync::runAsync(const QStringList &args, int timeoutMs,
     timer->setSingleShot(true);
     timer->setInterval(timeoutMs);
 
-    auto *timedOut = new bool(false);
+    auto timedOut = QSharedPointer<bool>::create(false);
+    auto completed = QSharedPointer<bool>::create(false);
     connect(timer, &QTimer::timeout, proc, [proc, timedOut] {
         *timedOut = true;
         proc->kill();
     });
 
-    connect(proc, &QProcess::errorOccurred, this, [proc, timer, timedOut, done](QProcess::ProcessError) {
+    connect(proc, &QProcess::errorOccurred, this, [proc, timer, timedOut, completed, done](QProcess::ProcessError) {
+        if (*completed)
+            return;
+        *completed = true;
         timer->stop();
         Result res;
         res.output = *timedOut ? tr("Git command timed out.") : proc->errorString();
-        delete timedOut;
         proc->deleteLater();
         if (done)
             done(res);
     });
 
     connect(proc, &QProcess::finished, this,
-            [proc, timer, timedOut, done](int code, QProcess::ExitStatus status) {
+            [proc, timer, timedOut, completed, done](int code, QProcess::ExitStatus status) {
+                if (*completed)
+                    return;
+                *completed = true;
                 timer->stop();
                 Result res;
                 res.exitCode = code;
@@ -144,7 +150,6 @@ void GitSync::runAsync(const QStringList &args, int timeoutMs,
                 const QString out = QString::fromUtf8(proc->readAllStandardOutput());
                 const QString err = QString::fromUtf8(proc->readAllStandardError());
                 res.output = *timedOut ? tr("Git command timed out.") : (out + err).trimmed();
-                delete timedOut;
                 proc->deleteLater();
                 if (done)
                     done(res);
@@ -172,8 +177,14 @@ void GitSync::refresh()
     const QFileInfo syncLogInfo(m_paths->syncLogFile());
     if (syncLogInfo.exists()) {
         QFile f(m_paths->syncLogFile());
-        if (f.open(QIODevice::ReadOnly))
+        if (f.open(QIODevice::ReadOnly)) {
+            constexpr qint64 maxBytes = 64 * 1024;
+            if (f.size() > maxBytes) {
+                f.seek(f.size() - maxBytes);
+                f.readLine(); // align to next line boundary (also avoids partial UTF-8 lead bytes)
+            }
             m_log = QString::fromUtf8(f.readAll());
+        }
     }
 
     if (m_statusText.isEmpty())
@@ -254,6 +265,14 @@ void GitSync::setRemoteUrl(const QString &url, bool syncAfter)
     const QString clean = url.trimmed();
     if (clean.isEmpty() || !m_paths)
         return;
+    if (m_syncing) {
+        setStatus(tr("Cannot change remote while sync is in progress."));
+        return;
+    }
+    if (clean.startsWith(QLatin1Char('-')) || clean.startsWith(QStringLiteral("ext::"), Qt::CaseInsensitive)) {
+        setStatus(tr("Invalid Git remote URL."));
+        return;
+    }
 
     QString err;
     if (!prepareRepository(&err)) {
@@ -337,11 +356,19 @@ void GitSync::begin(bool automatic, bool interactive)
         return;
     }
 
-    runSync({QStringLiteral("checkout"), QStringLiteral("-B"), m_branch}, 10000);
+    const Result coRes = runSync({QStringLiteral("checkout"), QStringLiteral("-B"), m_branch}, 10000);
+    if (!coRes.ok) {
+        finish(false, tr("Branch checkout failed: %1").arg(coRes.output), QStringLiteral("critical"), 0);
+        return;
+    }
 
     const Result statusRes = runSync({QStringLiteral("status"), QStringLiteral("--porcelain")}, 10000);
     if (statusRes.ok && !statusRes.output.isEmpty()) {
-        runSync({QStringLiteral("add"), QStringLiteral(".")}, 10000);
+        const Result addRes = runSync({QStringLiteral("add"), QStringLiteral(".")}, 10000);
+        if (!addRes.ok) {
+            finish(false, tr("Staging changes failed: %1").arg(addRes.output), QStringLiteral("critical"), 0);
+            return;
+        }
         const QString msg = QStringLiteral("Auto-commit: %1")
                                 .arg(QDateTime::currentDateTime().toString(QStringLiteral("yyyy-MM-dd HH:mm:ss")));
         const Result commitRes = runSync({QStringLiteral("commit"), QStringLiteral("-m"), msg}, 15000);
@@ -367,7 +394,7 @@ void GitSync::fetchRemote()
                          return;
                      }
                      // Remote branch does not exist yet -> push initial branch.
-                     if (isMissingRemoteRef(res.output) || res.exitCode == 128) {
+                     if (isMissingRemoteRef(res.output)) {
                          setStatus(tr("Pushing initial branch..."));
                          runAsync({QStringLiteral("push"), QStringLiteral("-u"),
                                    QStringLiteral("origin"), m_branch}, 30000,
@@ -488,7 +515,7 @@ void GitSync::handleDivergence()
 
 void GitSync::resolveConflict(int choice)
 {
-    if (!m_paths)
+    if (!m_paths || !m_syncing)
         return;
 
     if (choice == Abort) {
@@ -503,9 +530,20 @@ void GitSync::resolveConflict(int choice)
     appendLog(choice == UseRemote ? QStringLiteral("Resolving conflict keeping remote changes.")
                                   : QStringLiteral("Resolving conflict applying local preference."));
 
-    runSync({QStringLiteral("checkout"), sideFlag, QStringLiteral(".")}, 10000);
-    runSync({QStringLiteral("add"), QStringLiteral(".")}, 10000);
-    const Result cont = runSync({QStringLiteral("rebase"), QStringLiteral("--continue")}, 30000, true);
+    Result cont;
+    for (int step = 0; step < 20; ++step) {
+        const Result coRes = runSync({QStringLiteral("checkout"), sideFlag, QStringLiteral(".")}, 10000);
+        const Result addRes = runSync({QStringLiteral("add"), QStringLiteral(".")}, 10000);
+        if (!coRes.ok || !addRes.ok) {
+            runSync({QStringLiteral("rebase"), QStringLiteral("--abort")}, 5000);
+            m_conflict = false;
+            finish(false, tr("Rebase failed. Manual review required."), QStringLiteral("critical"), 0);
+            return;
+        }
+        cont = runSync({QStringLiteral("rebase"), QStringLiteral("--continue")}, 30000, true);
+        if (cont.ok || !QFileInfo::exists(m_paths->dataDir() + QStringLiteral("/.git/rebase-merge")))
+            break;
+    }
     m_conflict = false;
     if (!cont.ok) {
         runSync({QStringLiteral("rebase"), QStringLiteral("--abort")}, 5000);

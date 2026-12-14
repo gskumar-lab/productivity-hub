@@ -7,6 +7,8 @@ Item {
     id: root
 
     property bool activeTab: false
+    property string pendingDeletePreset: ""
+    readonly property bool modalOpen: confirmDeletePresetDlg.visible
 
     ColumnLayout {
         anchors.fill: parent
@@ -50,19 +52,20 @@ Item {
                     }
                 }
 
-                RowLayout {
+                Flow {
+                    id: quickStartFlow
                     Layout.fillWidth: true
                     spacing: Style.padSM()
 
                     Field {
                         id: countdownInput
-                        Layout.preferredWidth: Style.dp(220)
+                        width: Style.dp(220)
                         placeholderText: qsTr("Duration (e.g. 10m, 1h30m, 45s)")
                         onAccepted: startCountdownBtn.clicked()
                     }
                     Field {
                         id: countdownLabelInput
-                        Layout.fillWidth: true
+                        width: Math.max(Style.dp(150), quickStartFlow.width - Style.dp(220 + 160 + 380))
                         placeholderText: qsTr("Optional label")
                         onAccepted: startCountdownBtn.clicked()
                     }
@@ -81,17 +84,20 @@ Item {
 
                     Field {
                         id: pomoWorkInput
-                        Layout.preferredWidth: Style.dp(90)
+                        width: Style.dp(90)
                         text: "25m"
                         placeholderText: qsTr("Work")
+                        onAccepted: pomoBreakInput.forceActiveFocus()
                     }
                     Field {
                         id: pomoBreakInput
-                        Layout.preferredWidth: Style.dp(90)
+                        width: Style.dp(90)
                         text: "5m"
                         placeholderText: qsTr("Break")
+                        onAccepted: customPomoBtn.clicked()
                     }
                     FlatButton {
+                        id: customPomoBtn
                         text: qsTr("Custom Pomodoro")
                         onClicked: timers.startPomodoro(pomoWorkInput.text, pomoBreakInput.text)
                     }
@@ -156,6 +162,7 @@ Item {
                                         color: theme.foreground
                                         font.pixelSize: Style.fs(15)
                                         font.bold: true
+                                        elide: Text.ElideRight
                                         Layout.fillWidth: true
                                     }
                                     Chip {
@@ -248,6 +255,9 @@ Item {
 
                         Text {
                             anchors.centerIn: parent
+                            width: parent.width - Style.padMD() * 2
+                            wrapMode: Text.WordWrap
+                            horizontalAlignment: Text.AlignHCenter
                             visible: timers.activeTimers.length === 0
                             text: qsTr("No active timers. Start a countdown, stopwatch, Pomodoro, or preset.")
                             color: theme.muted
@@ -285,6 +295,7 @@ Item {
                             id: presetNameField
                             Layout.fillWidth: true
                             placeholderText: qsTr("Name")
+                            onAccepted: presetDurField.forceActiveFocus()
                         }
                         Field {
                             id: presetDurField
@@ -313,16 +324,19 @@ Item {
 
                         delegate: Rectangle {
                             width: ListView.view.width
-                            height: Style.dp(42)
+                            implicitHeight: presetRow.implicitHeight + Style.padXS() * 2
                             radius: Math.min(4, theme.radius)
                             color: theme.darkerBackground
                             border.color: theme.border
                             border.width: 1
 
                             RowLayout {
+                                id: presetRow
                                 anchors.fill: parent
                                 anchors.leftMargin: Style.padSM()
                                 anchors.rightMargin: Style.padSM()
+                                anchors.topMargin: Style.padXS()
+                                anchors.bottomMargin: Style.padXS()
                                 spacing: Style.padXS()
 
                                 ColumnLayout {
@@ -356,13 +370,37 @@ Item {
                                     Accessible.name: qsTr("Delete preset")
                                     implicitWidth: Style.dp(30)
                                     implicitHeight: Style.dp(28)
-                                    onClicked: timers.deletePreset(modelData.name)
+                                    onClicked: {
+                                        root.pendingDeletePreset = modelData.name;
+                                        confirmDeletePresetDlg.ask(
+                                            qsTr("Delete Preset"),
+                                            qsTr("Delete timer preset '%1'?").arg(modelData.name),
+                                            qsTr("Delete"),
+                                            true
+                                        );
+                                    }
                                 }
                             }
+                        }
+
+                        Text {
+                            anchors.centerIn: parent
+                            width: parent.width - Style.padMD() * 2
+                            wrapMode: Text.WordWrap
+                            horizontalAlignment: Text.AlignHCenter
+                            visible: timers.presets.length === 0
+                            text: qsTr("No saved presets yet.")
+                            color: theme.muted
+                            font.pixelSize: Style.fs(12)
                         }
                     }
                 }
             }
         }
+    }
+
+    ConfirmDialog {
+        id: confirmDeletePresetDlg
+        onConfirmed: timers.deletePreset(root.pendingDeletePreset)
     }
 }

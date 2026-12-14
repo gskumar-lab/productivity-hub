@@ -132,6 +132,7 @@ private:
     QTimer m_watchDebounce;
     QTimer m_midnightTimer;
     QDate m_activeDate;
+    QDate m_pinnedDate;
 
     QStringList m_masterTasks;
     QStringList m_todoTasks;

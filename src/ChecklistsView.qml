@@ -9,6 +9,10 @@ Item {
     property var selectedForExport: ({})
     property string pendingDeleteChecklist: ""
     property string pendingDeleteTemplate: ""
+    property int pendingDeleteItemIndex: -1
+    readonly property bool modalOpen: blankDialog.visible || templateDialog.visible
+                                      || confirmDeleteChecklistDlg.visible || confirmDeleteTemplateDlg.visible
+                                      || confirmDeleteItemDlg.visible
 
     function toggleExportSelection(idx) {
         var copy = Object.assign({}, selectedForExport);
@@ -45,7 +49,7 @@ Item {
 
         // Left Column: Templates & Active Checklists
         Rectangle {
-            Layout.preferredWidth: Math.max(Style.dp(320), parent.width * 0.36)
+            Layout.preferredWidth: Math.min(Style.dp(320), parent.width * 0.40)
             Layout.fillHeight: true
             color: theme.cardBackground
             radius: Math.min(8, theme.radius)
@@ -110,6 +114,7 @@ Item {
                                 Layout.fillWidth: true
                                 spacing: 0
                                 Text {
+                                    Layout.fillWidth: true
                                     text: modelData.title
                                     color: theme.foreground
                                     font.pixelSize: Style.fs(13)
@@ -226,6 +231,17 @@ Item {
                             }
                         }
                     }
+
+                    Text {
+                        anchors.centerIn: parent
+                        width: parent.width - Style.padMD() * 2
+                        wrapMode: Text.WordWrap
+                        horizontalAlignment: Text.AlignHCenter
+                        visible: tasksModel.checklistTemplates.length === 0
+                        text: qsTr("No templates saved yet.")
+                        color: theme.muted
+                        font.pixelSize: Style.fs(12)
+                    }
                 }
             }
         }
@@ -244,24 +260,26 @@ Item {
                 anchors.margins: Style.padBase()
                 spacing: Style.padMD()
 
-                RowLayout {
+                Flow {
                     Layout.fillWidth: true
                     spacing: Style.padSM()
 
                     Text {
+                        width: Math.max(Style.dp(200), parent.width * 0.45)
                         text: tasksModel.currentChecklistFile !== ""
                               ? tasksModel.currentChecklistTitle
                               : qsTr("Select or Start a Checklist")
                         color: theme.foreground
                         font.pixelSize: Style.fs(17)
                         font.bold: true
-                        Layout.fillWidth: true
                         elide: Text.ElideRight
                     }
 
                     FlatButton {
                         visible: tasksModel.currentChecklistFile !== ""
-                        text: qsTr("Export Unchecked to Tasks")
+                        text: Object.keys(root.selectedForExport).length > 0
+                              ? qsTr("Export Selected (%1) to Tasks").arg(Object.keys(root.selectedForExport).length)
+                              : qsTr("Export Unchecked to Tasks")
                         onClicked: root.exportSelected()
                     }
 
@@ -317,6 +335,7 @@ Item {
                             ChoiceButton {
                                 visible: modelData.isCheckbox
                                 text: modelData.checked ? "✔" : " "
+                                Accessible.name: modelData.checked ? qsTr("Mark unchecked: %1").arg(modelData.text) : qsTr("Mark checked: %1").arg(modelData.text)
                                 active: modelData.checked
                                 implicitWidth: Style.dp(34)
                                 implicitHeight: Style.dp(28)
@@ -354,15 +373,28 @@ Item {
                                 Accessible.name: qsTr("Remove checklist item")
                                 implicitWidth: Style.dp(28)
                                 implicitHeight: Style.dp(26)
-                                onClicked: tasksModel.removeChecklistItem(modelData.index)
+                                onClicked: {
+                                    root.pendingDeleteItemIndex = modelData.index;
+                                    confirmDeleteItemDlg.ask(
+                                        qsTr("Remove Checklist Item"),
+                                        qsTr("Remove '%1' from this checklist?").arg(modelData.text),
+                                        qsTr("Remove"),
+                                        true
+                                    );
+                                }
                             }
                         }
                     }
 
                     Text {
                         anchors.centerIn: parent
-                        visible: tasksModel.currentChecklistFile === ""
-                        text: qsTr("Pick an active checklist on the left or start one from a template.")
+                        width: parent.width - Style.padMD() * 2
+                        wrapMode: Text.WordWrap
+                        horizontalAlignment: Text.AlignHCenter
+                        visible: tasksModel.currentChecklistFile === "" || tasksModel.currentChecklistItems.length === 0
+                        text: tasksModel.currentChecklistFile === ""
+                              ? qsTr("Pick an active checklist on the left or start one from a template.")
+                              : qsTr("No items in this checklist yet.")
                         color: theme.muted
                         font.pixelSize: Style.fs(14)
                     }
@@ -377,7 +409,7 @@ Item {
         modal: true
         parent: Overlay.overlay
         anchors.centerIn: parent
-        width: Math.min(Style.dp(500), root.width - 48)
+        width: Math.min(Style.dp(500), root.width - Style.dp(48))
         padding: Style.padXL()
         closePolicy: Popup.CloseOnEscape
         background: Rectangle {
@@ -389,6 +421,8 @@ Item {
         onOpened: Qt.callLater(function() { blankNameField.forceActiveFocus(); })
 
         contentItem: ColumnLayout {
+            LayoutMirroring.enabled: Qt.application.layoutDirection === Qt.RightToLeft
+            LayoutMirroring.childrenInherit: true
             spacing: Style.padMD()
             Text { text: qsTr("New Blank Checklist"); color: theme.foreground; font.pixelSize: Style.fs(18); font.bold: true }
             Field { id: blankNameField; Layout.fillWidth: true; placeholderText: qsTr("Checklist name") }
@@ -419,7 +453,7 @@ Item {
         modal: true
         parent: Overlay.overlay
         anchors.centerIn: parent
-        width: Math.min(Style.dp(500), root.width - 48)
+        width: Math.min(Style.dp(500), root.width - Style.dp(48))
         padding: Style.padXL()
         closePolicy: Popup.CloseOnEscape
         background: Rectangle {
@@ -431,6 +465,8 @@ Item {
         onOpened: Qt.callLater(function() { tplNameField.forceActiveFocus(); })
 
         contentItem: ColumnLayout {
+            LayoutMirroring.enabled: Qt.application.layoutDirection === Qt.RightToLeft
+            LayoutMirroring.childrenInherit: true
             spacing: Style.padMD()
             Text { text: qsTr("Save Checklist Template"); color: theme.foreground; font.pixelSize: Style.fs(18); font.bold: true }
             Field { id: tplNameField; Layout.fillWidth: true; placeholderText: qsTr("Template name (e.g. weekly-review)") }
@@ -463,5 +499,10 @@ Item {
     ConfirmDialog {
         id: confirmDeleteTemplateDlg
         onConfirmed: tasksModel.deleteChecklistTemplate(root.pendingDeleteTemplate)
+    }
+
+    ConfirmDialog {
+        id: confirmDeleteItemDlg
+        onConfirmed: tasksModel.removeChecklistItem(root.pendingDeleteItemIndex)
     }
 }

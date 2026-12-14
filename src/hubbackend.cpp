@@ -115,7 +115,11 @@ QString HubBackend::readTail(const QString &path, int maxBytes)
         return {};
     if (f.size() > maxBytes)
         f.seek(f.size() - maxBytes);
-    return QString::fromUtf8(f.readAll());
+    QByteArray data = f.readAll();
+    int offset = 0;
+    while (offset < data.size() && (static_cast<unsigned char>(data.at(offset)) & 0xC0) == 0x80)
+        ++offset;
+    return QString::fromUtf8(data.constData() + offset, data.size() - offset);
 }
 
 void HubBackend::refreshLogs()

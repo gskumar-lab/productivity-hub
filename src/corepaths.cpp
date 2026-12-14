@@ -234,6 +234,13 @@ bool CorePaths::setDataRoot(const QString &path, QString *errorOut)
     probe.close();
     probe.remove();
 
+    const QString prevOverride = m_overrideRoot;
+    const bool prevUsingOverride = m_usingOverride;
+    const QString prevSuiteRoot = m_suiteRoot;
+    const QString prevDataDir = m_dataDir;
+    const QString prevStateDir = m_stateDir;
+    const QString prevSettingsDir = m_settings ? m_settings->dataDir() : QString();
+
     m_overrideRoot.clear();
     m_usingOverride = false;
     if (m_settings)
@@ -243,8 +250,16 @@ bool CorePaths::setDataRoot(const QString &path, QString *errorOut)
     m_dataDir = m_suiteRoot + QStringLiteral("/data");
     m_stateDir = m_suiteRoot + QStringLiteral("/state");
 
-    if (!ensureDirectories(errorOut))
+    if (!ensureDirectories(errorOut)) {
+        m_overrideRoot = prevOverride;
+        m_usingOverride = prevUsingOverride;
+        m_suiteRoot = prevSuiteRoot;
+        m_dataDir = prevDataDir;
+        m_stateDir = prevStateDir;
+        if (m_settings)
+            m_settings->setDataDir(prevSettingsDir);
         return false;
+    }
 
     emit pathsChanged();
     emit autosyncChanged();
@@ -379,7 +394,8 @@ QString CorePaths::editorExecutable()
 {
     const QString env = qEnvironmentVariable("EDITOR").trimmed();
     if (!env.isEmpty()) {
-        const QString bin = env.split(QLatin1Char(' '), Qt::SkipEmptyParts).value(0);
+        const QStringList parts = QProcess::splitCommand(env);
+        const QString bin = parts.value(0);
         const QString found = QStandardPaths::findExecutable(bin);
         if (!found.isEmpty())
             return env;

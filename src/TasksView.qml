@@ -12,6 +12,7 @@ Item {
     property string pendingDeleteRaw: ""
 
     readonly property bool modalOpen: editTaskDialog.visible || confirmDeleteTaskDlg.visible
+                                      || checklistsView.modalOpen
 
     function openQuickAdd() {
         subMode = "tasks";
@@ -90,37 +91,69 @@ Item {
                 border.color: theme.border
                 border.width: 1
 
-                RowLayout {
+                Flow {
                     id: addRow
                     anchors.fill: parent
                     anchors.margins: Style.padMD()
                     spacing: Style.padSM()
 
-                    Field {
-                        id: quickPrioField
-                        Layout.preferredWidth: Style.dp(64)
-                        placeholderText: qsTr("Prio")
-                        maximumLength: 1
+                    ThemedComboBox {
+                        id: quickPrioCombo
+                        width: Style.dp(82)
+                        accentWhenSelected: true
+                        textRole: "label"
+                        valueRole: "value"
+                        model: [
+                            { value: "", label: qsTr("Prio") },
+                            { value: "A", label: "(A)" },
+                            { value: "B", label: "(B)" },
+                            { value: "C", label: "(C)" },
+                            { value: "D", label: "(D)" },
+                            { value: "E", label: "(E)" },
+                            { value: "F", label: "(F)" }
+                        ]
                     }
                     Field {
                         id: quickTaskField
-                        Layout.fillWidth: true
+                        width: Math.max(Style.dp(220), addRow.width - Style.dp(82 + 168 + 290))
                         placeholderText: qsTr("Add task (+project @context due:tomorrow rec:1w)...")
                         onAccepted: addTaskBtn.clicked()
                     }
                     Field {
                         id: quickDueField
-                        Layout.preferredWidth: Style.dp(130)
+                        width: Style.dp(168)
+                        rightPadding: duePickerBtn.width + Style.dp(6)
                         placeholderText: qsTr("Due (today, +3d)")
                         onAccepted: addTaskBtn.clicked()
+
+                        FlatButton {
+                            id: duePickerBtn
+                            anchors.right: parent.right
+                            anchors.rightMargin: Style.dp(4)
+                            anchors.verticalCenter: parent.verticalCenter
+                            text: "▾"
+                            Accessible.name: qsTr("Pick due date")
+                            implicitWidth: Style.dp(28)
+                            implicitHeight: Style.dp(28)
+                            onClicked: duePicker.openWithText(quickDueField.text)
+
+                            DatePickerPopup {
+                                id: duePicker
+                                y: duePickerBtn.height + Style.dp(6)
+                                x: duePickerBtn.width - width
+                                onDatePicked: function(iso) {
+                                    quickDueField.text = iso;
+                                }
+                            }
+                        }
                     }
                     AccentButton {
                         id: addTaskBtn
                         text: qsTr("Add Task")
                         onClicked: {
-                            if (tasksModel.addTask(quickTaskField.text, quickPrioField.text, quickDueField.text)) {
+                            if (tasksModel.addTask(quickTaskField.text, quickPrioCombo.currentValue, quickDueField.text)) {
                                 quickTaskField.text = "";
-                                quickPrioField.text = "";
+                                quickPrioCombo.currentIndex = 0;
                                 quickDueField.text = "";
                             }
                         }
@@ -148,7 +181,8 @@ Item {
                     anchors.margins: Style.padMD()
                     spacing: Style.padSM()
 
-                    RowLayout {
+                    Flow {
+                        id: filterFlow
                         Layout.fillWidth: true
                         spacing: Style.padSM()
 
@@ -168,7 +202,7 @@ Item {
                         }
 
                         Field {
-                            Layout.fillWidth: true
+                            width: Math.max(Style.dp(220), filterFlow.width * 0.30)
                             placeholderText: qsTr("Search tasks, +projects, @contexts...")
                             text: tasksModel.searchQuery
                             onTextChanged: tasksModel.searchQuery = text
@@ -253,6 +287,7 @@ Item {
 
                             ChoiceButton {
                                 text: modelData.done ? "✔" : " "
+                                Accessible.name: modelData.done ? qsTr("Mark incomplete: %1").arg(modelData.text) : qsTr("Mark complete: %1").arg(modelData.text)
                                 active: modelData.done
                                 implicitWidth: Style.dp(34)
                                 implicitHeight: Style.dp(28)
@@ -337,6 +372,7 @@ Item {
 
         // Checklists Pane
         ChecklistsView {
+            id: checklistsView
             visible: root.subMode === "checklists"
             Layout.fillWidth: true
             Layout.fillHeight: true
@@ -348,7 +384,7 @@ Item {
         modal: true
         parent: Overlay.overlay
         anchors.centerIn: parent
-        width: Math.min(Style.dp(560), root.width - 48)
+        width: Math.min(Style.dp(560), root.width - Style.dp(48))
         padding: Style.padXL()
         closePolicy: Popup.CloseOnEscape
         background: Rectangle {
@@ -357,9 +393,14 @@ Item {
             border.color: theme.border
             border.width: 1
         }
-        onOpened: Qt.callLater(function() { editTaskField.forceActiveFocus(); })
+        onOpened: Qt.callLater(function() {
+            editTaskField.forceActiveFocus();
+            editTaskField.selectAll();
+        })
 
         contentItem: ColumnLayout {
+            LayoutMirroring.enabled: Qt.application.layoutDirection === Qt.RightToLeft
+            LayoutMirroring.childrenInherit: true
             spacing: Style.padMD()
             Text { text: qsTr("Edit Task"); color: theme.foreground; font.pixelSize: Style.fs(18); font.bold: true }
             Field {

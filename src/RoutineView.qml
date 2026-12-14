@@ -14,6 +14,7 @@ Item {
     readonly property bool modalOpen: addDialog.visible || editDialog.visible
                                       || undoDialog.visible || reorderDialog.visible
                                       || analyticsDialog.visible || historyDialog.visible
+                                      || pomodoroPickerDialog.visible
                                       || confirmDeleteDialog.visible || routine.pomoActive
 
     function primaryAction() {
@@ -47,11 +48,9 @@ Item {
     }
 
     function openPomodoroSelected() {
-        var t = (selectedIndex >= 0 && selectedIndex < routine.todoTasks.length)
-                ? routine.todoTasks[selectedIndex]
-                : (routine.todoTasks.length > 0 ? routine.todoTasks[0] : "");
-        if (t !== "")
-            routine.startPomodoro(t);
+        pomodoroPickerDialog.chosenIndex = (selectedIndex >= 0 && selectedIndex < routine.todoTasks.length)
+                                           ? selectedIndex : 0;
+        pomodoroPickerDialog.open();
     }
 
     onVisibleChanged: {
@@ -80,8 +79,45 @@ Item {
     Shortcut { sequence: "P"; context: Qt.ApplicationShortcut; enabled: root.keysActive; onActivated: root.openPomodoroSelected() }
     Shortcut { sequence: "T"; context: Qt.ApplicationShortcut; enabled: root.keysActive; onActivated: { routine.refreshAnalytics(); analyticsDialog.open(); } }
     Shortcut { sequence: "H"; context: Qt.ApplicationShortcut; enabled: root.keysActive; onActivated: { routine.refreshAnalytics(); historyDialog.open(); } }
-    Shortcut { sequence: "Up"; context: Qt.ApplicationShortcut; enabled: root.keysActive; onActivated: { if (root.selectedIndex > 0) root.selectedIndex--; } }
-    Shortcut { sequence: "Down"; context: Qt.ApplicationShortcut; enabled: root.keysActive; onActivated: { if (root.selectedIndex + 1 < routine.todoTasks.length) root.selectedIndex++; } }
+    Shortcut {
+        sequence: "Up"
+        context: Qt.ApplicationShortcut
+        enabled: root.keysActive
+        onActivated: {
+            if (root.selectedIndex > 0) {
+                root.selectedIndex--;
+                todoList.positionViewAtIndex(root.selectedIndex, ListView.Contain);
+            }
+        }
+    }
+    Shortcut {
+        sequence: "Down"
+        context: Qt.ApplicationShortcut
+        enabled: root.keysActive
+        onActivated: {
+            if (root.selectedIndex + 1 < routine.todoTasks.length) {
+                root.selectedIndex++;
+                todoList.positionViewAtIndex(root.selectedIndex, ListView.Contain);
+            }
+        }
+    }
+
+    // Pomodoro overlay shortcuts
+    readonly property bool pomoKeysActive: activeTab && routine.pomoActive
+                                           && !mainWindow.helpVisible && !confirmDialog.visible
+                                           && !quickNotePopup.visible && !mainWindow.textInputFocused
+    readonly property bool pomoTimerPhase: pomoKeysActive && (routine.pomoPhase === "work" || routine.pomoPhase === "break")
+    readonly property bool pomoPostWorkPhase: pomoKeysActive && routine.pomoPhase === "post_work"
+
+    Shortcut { sequence: "P"; context: Qt.ApplicationShortcut; enabled: root.pomoTimerPhase; onActivated: routine.togglePomodoroPause() }
+    Shortcut { sequence: "C"; context: Qt.ApplicationShortcut; enabled: root.pomoTimerPhase; onActivated: routine.completePomodoroTask() }
+    Shortcut { sequence: "N"; context: Qt.ApplicationShortcut; enabled: root.pomoTimerPhase; onActivated: routine.skipPomodoroPhase() }
+    Shortcut { sequence: "Q"; context: Qt.ApplicationShortcut; enabled: root.pomoTimerPhase; onActivated: routine.stopPomodoro() }
+    Shortcut { sequence: "1"; context: Qt.ApplicationShortcut; enabled: root.pomoPostWorkPhase; onActivated: routine.completePomodoroTask() }
+    Shortcut { sequence: "2"; context: Qt.ApplicationShortcut; enabled: root.pomoPostWorkPhase; onActivated: routine.startPomodoroBreak() }
+    Shortcut { sequence: "3"; context: Qt.ApplicationShortcut; enabled: root.pomoPostWorkPhase; onActivated: routine.restartPomodoroWork() }
+    Shortcut { sequence: "4"; context: Qt.ApplicationShortcut; enabled: root.pomoPostWorkPhase; onActivated: routine.stopPomodoro() }
+    Shortcut { sequence: "Escape"; context: Qt.ApplicationShortcut; enabled: root.pomoKeysActive; onActivated: routine.stopPomodoro() }
 
     ColumnLayout {
         anchors.fill: parent
@@ -315,6 +351,9 @@ Item {
 
                         Text {
                             anchors.centerIn: parent
+                            width: parent.width - Style.padMD() * 2
+                            wrapMode: Text.WordWrap
+                            horizontalAlignment: Text.AlignHCenter
                             visible: routine.todoCount === 0
                             text: routine.totalCount === 0
                                   ? qsTr("No routine tasks scheduled for today. Press 'A' to add one.")
@@ -328,7 +367,7 @@ Item {
 
             // Right: Completed & Skipped Logs
             Rectangle {
-                Layout.preferredWidth: Math.max(Style.dp(300), parent.width * 0.34)
+                Layout.preferredWidth: Math.min(Style.dp(300), root.width * 0.38)
                 Layout.fillHeight: true
                 color: theme.cardBackground
                 radius: Math.min(8, theme.radius)
@@ -387,6 +426,9 @@ Item {
 
                         Text {
                             anchors.centerIn: parent
+                            width: parent.width - Style.padMD() * 2
+                            wrapMode: Text.WordWrap
+                            horizontalAlignment: Text.AlignHCenter
                             visible: routine.doneCount === 0
                             text: qsTr("No tasks completed yet")
                             color: theme.muted
@@ -444,6 +486,9 @@ Item {
 
                         Text {
                             anchors.centerIn: parent
+                            width: parent.width - Style.padMD() * 2
+                            wrapMode: Text.WordWrap
+                            horizontalAlignment: Text.AlignHCenter
                             visible: routine.skipCount === 0
                             text: qsTr("No skipped tasks")
                             color: theme.muted
@@ -590,7 +635,7 @@ Item {
         modal: true
         parent: Overlay.overlay
         anchors.centerIn: parent
-        width: Math.min(Style.dp(500), root.width - 48)
+        width: Math.min(Style.dp(500), root.width - Style.dp(48))
         padding: Style.padXL()
         closePolicy: Popup.CloseOnEscape
 
@@ -603,6 +648,8 @@ Item {
         onOpened: Qt.callLater(function() { addField.forceActiveFocus(); })
 
         contentItem: ColumnLayout {
+            LayoutMirroring.enabled: Qt.application.layoutDirection === Qt.RightToLeft
+            LayoutMirroring.childrenInherit: true
             spacing: Style.padMD()
 
             Text {
@@ -629,7 +676,10 @@ Item {
                         implicitHeight: tagChip.implicitHeight
                         cursorShape: Qt.PointingHandCursor
                         onClicked: {
-                            addField.text = (addField.text.trim() + " " + modelData).trim();
+                            var parts = addField.text.trim().split(/\s+/).filter(function(p) { return p.length > 0; });
+                            if (parts.indexOf(modelData) === -1)
+                                parts.push(modelData);
+                            addField.text = parts.join(" ");
                             addField.forceActiveFocus();
                         }
                         Chip { id: tagChip; text: modelData }
@@ -660,7 +710,7 @@ Item {
         modal: true
         parent: Overlay.overlay
         anchors.centerIn: parent
-        width: Math.min(Style.dp(480), root.width - 48)
+        width: Math.min(Style.dp(480), root.width - Style.dp(48))
         padding: Style.padXL()
         closePolicy: Popup.CloseOnEscape
 
@@ -673,6 +723,8 @@ Item {
         onOpened: Qt.callLater(function() { editField.forceActiveFocus(); editField.selectAll(); })
 
         contentItem: ColumnLayout {
+            LayoutMirroring.enabled: Qt.application.layoutDirection === Qt.RightToLeft
+            LayoutMirroring.childrenInherit: true
             spacing: Style.padMD()
             Text {
                 text: qsTr("Edit Routine Task")
@@ -708,8 +760,8 @@ Item {
         modal: true
         parent: Overlay.overlay
         anchors.centerIn: parent
-        width: Math.min(Style.dp(480), root.width - 48)
-        height: Math.min(Style.dp(420), root.height - 64)
+        width: Math.min(Style.dp(480), root.width - Style.dp(48))
+        height: Math.min(Style.dp(420), root.height - Style.dp(64))
         padding: Style.padXL()
         closePolicy: Popup.CloseOnEscape
 
@@ -721,6 +773,8 @@ Item {
         }
 
         contentItem: ColumnLayout {
+            LayoutMirroring.enabled: Qt.application.layoutDirection === Qt.RightToLeft
+            LayoutMirroring.childrenInherit: true
             spacing: Style.padMD()
             Text {
                 text: qsTr("Undo Completed or Skipped Task")
@@ -775,6 +829,17 @@ Item {
                         }
                     }
                 }
+
+                Text {
+                    anchors.centerIn: parent
+                    width: parent.width - Style.padMD() * 2
+                    wrapMode: Text.WordWrap
+                    horizontalAlignment: Text.AlignHCenter
+                    visible: routine.doneCount === 0 && routine.skipCount === 0
+                    text: qsTr("No completed or skipped tasks to undo.")
+                    color: theme.muted
+                    font.pixelSize: Style.fs(13)
+                }
             }
 
             RowLayout {
@@ -791,8 +856,8 @@ Item {
         modal: true
         parent: Overlay.overlay
         anchors.centerIn: parent
-        width: Math.min(Style.dp(520), root.width - 48)
-        height: Math.min(Style.dp(480), root.height - 64)
+        width: Math.min(Style.dp(520), root.width - Style.dp(48))
+        height: Math.min(Style.dp(480), root.height - Style.dp(64))
         padding: Style.padXL()
         closePolicy: Popup.CloseOnEscape
 
@@ -804,6 +869,8 @@ Item {
         }
 
         contentItem: ColumnLayout {
+            LayoutMirroring.enabled: Qt.application.layoutDirection === Qt.RightToLeft
+            LayoutMirroring.childrenInherit: true
             spacing: Style.padMD()
             RowLayout {
                 Layout.fillWidth: true
@@ -846,6 +913,7 @@ Item {
                         }
                         FlatButton {
                             text: "↑"
+                            Accessible.name: qsTr("Move task up")
                             enabled: index > 0
                             implicitWidth: Style.dp(32)
                             implicitHeight: Style.dp(26)
@@ -853,6 +921,7 @@ Item {
                         }
                         FlatButton {
                             text: "↓"
+                            Accessible.name: qsTr("Move task down")
                             enabled: index + 1 < routine.masterTasks.length
                             implicitWidth: Style.dp(32)
                             implicitHeight: Style.dp(26)
@@ -872,6 +941,125 @@ Item {
 
     RoutineAnalyticsDialog { id: analyticsDialog }
     RoutineHistoryDialog { id: historyDialog }
+
+    // Pomodoro Task Picker Dialog
+    Dialog {
+        id: pomodoroPickerDialog
+        modal: true
+        parent: Overlay.overlay
+        anchors.centerIn: parent
+        width: Math.min(Style.dp(500), root.width - Style.dp(48))
+        height: Math.min(Style.dp(440), root.height - Style.dp(64))
+        padding: Style.padXL()
+        closePolicy: Popup.CloseOnEscape
+
+        property int chosenIndex: 0
+
+        background: Rectangle {
+            color: theme.panel
+            radius: Math.min(8, theme.radius)
+            border.color: theme.border
+            border.width: 1
+        }
+
+        contentItem: ColumnLayout {
+            LayoutMirroring.enabled: Qt.application.layoutDirection === Qt.RightToLeft
+            LayoutMirroring.childrenInherit: true
+            spacing: Style.padMD()
+
+            Text {
+                text: qsTr("Select Task for Pomodoro")
+                color: theme.foreground
+                font.pixelSize: Style.fs(18)
+                font.bold: true
+            }
+
+            ListView {
+                Layout.fillWidth: true
+                Layout.fillHeight: true
+                clip: true
+                spacing: Style.padXS()
+                model: routine.todoTasks
+
+                delegate: Rectangle {
+                    width: ListView.view.width
+                    height: Style.dp(40)
+                    radius: Math.min(4, theme.radius)
+                    color: index === pomodoroPickerDialog.chosenIndex
+                           ? Qt.rgba(theme.accent.r, theme.accent.g, theme.accent.b, 0.16)
+                           : theme.darkerBackground
+                    border.color: activeFocus ? theme.foreground
+                                : (index === pomodoroPickerDialog.chosenIndex ? theme.accent : theme.border)
+                    border.width: activeFocus ? 2 : 1
+                    activeFocusOnTab: true
+                    Keys.onReturnPressed: {
+                        root.selectedIndex = index;
+                        pomodoroPickerDialog.close();
+                        routine.startPomodoro(modelData);
+                    }
+                    Keys.onSpacePressed: pomodoroPickerDialog.chosenIndex = index
+
+                    MouseArea {
+                        anchors.fill: parent
+                        onClicked: pomodoroPickerDialog.chosenIndex = index
+                        onDoubleClicked: {
+                            root.selectedIndex = index;
+                            pomodoroPickerDialog.close();
+                            routine.startPomodoro(modelData);
+                        }
+                    }
+
+                    RowLayout {
+                        anchors.fill: parent
+                        anchors.leftMargin: Style.padSM()
+                        anchors.rightMargin: Style.padSM()
+                        spacing: Style.padSM()
+                        Text {
+                            text: index === pomodoroPickerDialog.chosenIndex ? "▶" : "•"
+                            color: index === pomodoroPickerDialog.chosenIndex ? theme.accent : theme.muted
+                            font.pixelSize: Style.fs(13)
+                        }
+                        Text {
+                            Layout.fillWidth: true
+                            text: modelData
+                            color: theme.foreground
+                            font.pixelSize: Style.fs(13)
+                            elide: Text.ElideRight
+                        }
+                    }
+                }
+
+                Text {
+                    anchors.centerIn: parent
+                    width: parent.width - Style.padMD() * 2
+                    wrapMode: Text.WordWrap
+                    horizontalAlignment: Text.AlignHCenter
+                    visible: routine.todoTasks.length === 0
+                    text: qsTr("No remaining routine tasks for today.")
+                    color: theme.muted
+                    font.pixelSize: Style.fs(13)
+                }
+            }
+
+            RowLayout {
+                Layout.fillWidth: true
+                Item { Layout.fillWidth: true }
+                FlatButton { text: qsTr("Cancel"); onClicked: pomodoroPickerDialog.close() }
+                AccentButton {
+                    text: qsTr("Start Pomodoro")
+                    enabled: routine.todoTasks.length > 0
+                             && pomodoroPickerDialog.chosenIndex >= 0
+                             && pomodoroPickerDialog.chosenIndex < routine.todoTasks.length
+                    onClicked: {
+                        var t = routine.todoTasks[pomodoroPickerDialog.chosenIndex];
+                        root.selectedIndex = pomodoroPickerDialog.chosenIndex;
+                        pomodoroPickerDialog.close();
+                        routine.startPomodoro(t);
+                    }
+                }
+            }
+        }
+    }
 
     ConfirmDialog {
         id: confirmDeleteDialog

@@ -9,9 +9,12 @@ Button {
     property bool active: false
 
     flat: true
+    readonly property bool isIconOnly: control.text === "×" || control.text === "+"
+                                       || control.text === "-" || control.text === "↑"
+                                       || control.text === "↓" || control.text === "?"
     implicitHeight: Style.dp(36)
-    leftPadding: control.text.length <= 2 ? Style.dp(6) : Style.dp(14)
-    rightPadding: control.text.length <= 2 ? Style.dp(6) : Style.dp(14)
+    leftPadding: isIconOnly ? Style.dp(8) : Style.dp(14)
+    rightPadding: isIconOnly ? Style.dp(8) : Style.dp(14)
     topPadding: 0
     bottomPadding: 0
     leftInset: 0
@@ -34,11 +37,11 @@ Button {
 
     background: Rectangle {
         radius: Math.min(4, theme.radius)
-        color: control.pressed ? Qt.rgba(1, 1, 1, 0.12)
-             : control.hovered ? Qt.rgba(1, 1, 1, 0.06)
+        color: control.pressed ? (theme.isDark ? Qt.rgba(1, 1, 1, 0.12) : Qt.rgba(0, 0, 0, 0.10))
+             : control.hovered ? (theme.isDark ? Qt.rgba(1, 1, 1, 0.06) : Qt.rgba(0, 0, 0, 0.05))
              : "transparent"
-        border.width: control.active ? 1 : 0
-        border.color: theme.accent
+        border.width: control.visualFocus ? 2 : (control.active ? 1 : 0)
+        border.color: control.visualFocus ? theme.foreground : theme.accent
 
         Behavior on color {
             ColorAnimation { duration: 100 }

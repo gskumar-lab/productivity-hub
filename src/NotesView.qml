@@ -13,21 +13,60 @@ Item {
     property string pendingDeleteNote: ""
     property string pendingEditQuickRaw: ""
     property string pendingDeleteQuickRaw: ""
+    property string pendingOpenNotePath: ""
+    property int pendingOpenNoteLine: 0
+    property bool pendingOpenNewNote: false
 
     readonly property bool modalOpen: newNoteDialog.visible || editQuickDialog.visible
                                       || confirmDeleteNoteDlg.visible || confirmDeleteQuickDlg.visible
+                                      || confirmDiscardDirtyDlg.visible
 
     function openNewNoteDialog() {
+        if (noteDirty) {
+            pendingOpenNewNote = true;
+            confirmDiscardDirtyDlg.ask(
+                qsTr("Unsaved Changes"),
+                qsTr("Discard unsaved changes to '%1'?").arg(notesModel.currentNotePath),
+                qsTr("Discard"),
+                true
+            );
+            return;
+        }
         newNoteTitleField.text = "";
         newNoteFolderField.text = notesModel.folderFilter !== "" ? notesModel.folderFilter : ".";
         newNoteDialog.open();
     }
 
-    function selectNote(relPath, lineNumber) {
+    function performSelectNote(relPath, lineNumber) {
         notesModel.openNote(relPath, lineNumber || 0);
         editorArea.text = notesModel.currentNoteContent;
         noteDirty = false;
         subMode = "vault";
+        if (lineNumber > 0) {
+            Qt.callLater(function() {
+                var lines = editorArea.text.split("\n");
+                var pos = 0;
+                for (var i = 0; i < Math.min(lineNumber - 1, lines.length); ++i)
+                    pos += lines[i].length + 1;
+                editorArea.cursorPosition = Math.min(pos, editorArea.text.length);
+            });
+        }
+    }
+
+    function selectNote(relPath, lineNumber) {
+        if (noteDirty && relPath !== notesModel.currentNotePath) {
+            pendingOpenNewNote = false;
+            pendingOpenNotePath = relPath;
+            pendingOpenNoteLine = lineNumber || 0;
+            confirmDiscardDirtyDlg.ask(
+                qsTr("Unsaved Changes"),
+                qsTr("Discard unsaved changes to '%1'?").arg(notesModel.currentNotePath),
+                qsTr("Discard"),
+                true
+            );
+            return;
+        }
+        performSelectNote(relPath, lineNumber);
     }
 
     function saveIfEditing() {
@@ -48,7 +87,7 @@ Item {
     Shortcut {
         sequence: "Ctrl+S"
         context: Qt.ApplicationShortcut
-        enabled: root.activeTab && notesModel.currentNotePath !== ""
+        enabled: root.activeTab && !mainWindow.modalDialogOpen && notesModel.currentNotePath !== ""
         onActivated: root.saveIfEditing()
     }
 
@@ -65,7 +104,7 @@ Item {
             border.color: theme.border
             border.width: 1
 
-            RowLayout {
+            Flow {
                 id: topRow
                 anchors.fill: parent
                 anchors.margins: Style.padMD()
@@ -77,6 +116,11 @@ Item {
                     onClicked: root.subMode = "vault"
                 }
                 ChoiceButton {
+                    text: qsTr("Quick Notes (%1)").arg(notesModel.quickNotes.length)
+                    active: root.subMode === "quick"
+                    onClicked: root.subMode = "quick"
+                }
+                ChoiceButton {
                     text: qsTr("Search")
                     active: root.subMode === "search"
                     onClicked: root.subMode = "search"
@@ -86,20 +130,13 @@ Item {
                     active: root.subMode === "tags"
                     onClicked: root.subMode = "tags"
                 }
-                ChoiceButton {
-                    text: qsTr("Quick Notes (%1)").arg(notesModel.quickNotes.length)
-                    active: root.subMode === "quick"
-                    onClicked: root.subMode = "quick"
-                }
-
-                Item { Layout.fillWidth: true }
 
                 AccentButton {
                     text: qsTr("+ New Note")
                     onClicked: root.openNewNoteDialog()
                 }
-                FlatButton {
-                    text: qsTr("Quick Note")
+                AccentButton {
+                    text: qsTr("+ Quick Note")
                     onClicked: quickNotePopup.openCapture()
                 }
             }
@@ -142,12 +179,16 @@ Item {
                                 implicitWidth: fChip.implicitWidth
                                 implicitHeight: fChip.implicitHeight
                                 cursorShape: Qt.PointingHandCursor
+                                activeFocusOnTab: true
                                 onClicked: notesModel.folderFilter = (modelData === "." ? "" : modelData)
+                                Keys.onReturnPressed: notesModel.folderFilter = (modelData === "." ? "" : modelData)
+                                Keys.onSpacePressed: notesModel.folderFilter = (modelData === "." ? "" : modelData)
                                 Chip {
                                     id: fChip
                                     text: modelData === "." ? qsTr("All") : modelData
                                     active: (modelData === "." && notesModel.folderFilter === "")
                                             || notesModel.folderFilter === modelData
+                                    focused: parent.activeFocus
                                 }
                             }
                         }
@@ -169,8 +210,11 @@ Item {
                             color: modelData === notesModel.currentNotePath
                                    ? Qt.rgba(theme.accent.r, theme.accent.g, theme.accent.b, 0.14)
                                    : theme.darkerBackground
-                            border.color: modelData === notesModel.currentNotePath ? theme.accent : theme.border
-                            border.width: 1
+                            border.color: activeFocus ? theme.foreground : (modelData === notesModel.currentNotePath ? theme.accent : theme.border)
+                            border.width: activeFocus ? 2 : 1
+                            activeFocusOnTab: true
+                            Keys.onReturnPressed: root.selectNote(modelData, 0)
+                            Keys.onSpacePressed: root.selectNote(modelData, 0)
 
                             MouseArea {
                                 anchors.fill: parent
@@ -216,18 +260,19 @@ Item {
                     anchors.margins: Style.padBase()
                     spacing: Style.padSM()
 
-                    RowLayout {
+                    Flow {
+                        id: editorHeaderFlow
                         Layout.fillWidth: true
                         spacing: Style.padXS()
 
                         Text {
+                            width: Math.max(Style.dp(180), editorHeaderFlow.width * 0.35)
                             text: notesModel.currentNotePath !== ""
                                   ? notesModel.currentNotePath + (root.noteDirty ? " *" : "")
                                   : qsTr("Select a note")
                             color: theme.foreground
                             font.pixelSize: Style.fs(14)
                             font.bold: true
-                            Layout.fillWidth: true
                             elide: Text.ElideMiddle
                         }
 
@@ -277,41 +322,70 @@ Item {
                         Layout.fillHeight: true
                         spacing: Style.padMD()
 
-                        NotesField {
-                            id: editorArea
+                        ColumnLayout {
                             visible: root.viewStyle === "edit" || root.viewStyle === "split"
                             Layout.fillWidth: true
                             Layout.fillHeight: true
-                            onTextChanged: {
-                                if (text !== notesModel.currentNoteContent)
-                                    root.noteDirty = true;
+                            spacing: Style.padXS()
+
+                            Text {
+                                visible: root.viewStyle === "split"
+                                text: qsTr("Markdown Editor")
+                                color: theme.muted
+                                font.pixelSize: Style.fs(11)
+                                font.bold: true
+                            }
+
+                            NotesField {
+                                id: editorArea
+                                Layout.fillWidth: true
+                                Layout.fillHeight: true
+                                font.family: "monospace"
+                                onTextChanged: {
+                                    if (text !== notesModel.currentNoteContent)
+                                        root.noteDirty = true;
+                                }
                             }
                         }
 
-                        Rectangle {
+                        ColumnLayout {
                             visible: root.viewStyle === "preview" || root.viewStyle === "split"
                             Layout.fillWidth: true
                             Layout.fillHeight: true
-                            color: theme.darkerBackground
-                            radius: Math.min(4, theme.radius)
-                            border.color: theme.border
-                            border.width: 1
+                            spacing: Style.padXS()
 
-                            Flickable {
-                                anchors.fill: parent
-                                anchors.margins: Style.padMD()
-                                contentWidth: width
-                                contentHeight: previewText.implicitHeight
-                                clip: true
+                            Text {
+                                visible: root.viewStyle === "split"
+                                text: qsTr("Rendered Preview")
+                                color: theme.muted
+                                font.pixelSize: Style.fs(11)
+                                font.bold: true
+                            }
 
-                                Text {
-                                    id: previewText
-                                    width: parent.width
-                                    textFormat: Text.MarkdownText
-                                    text: editorArea.text
-                                    color: theme.foreground
-                                    font.pixelSize: Style.fs(14)
-                                    wrapMode: Text.WordWrap
+                            Rectangle {
+                                Layout.fillWidth: true
+                                Layout.fillHeight: true
+                                color: theme.darkerBackground
+                                radius: Math.min(4, theme.radius)
+                                border.color: theme.border
+                                border.width: 1
+
+                                Flickable {
+                                    anchors.fill: parent
+                                    anchors.margins: Style.padMD()
+                                    contentWidth: width
+                                    contentHeight: previewText.implicitHeight
+                                    clip: true
+
+                                    Text {
+                                        id: previewText
+                                        width: parent.width
+                                        textFormat: Text.MarkdownText
+                                        text: editorArea.text
+                                        color: theme.foreground
+                                        font.pixelSize: Style.fs(14)
+                                        wrapMode: Text.WordWrap
+                                    }
                                 }
                             }
                         }
@@ -323,6 +397,9 @@ Item {
                         Layout.fillHeight: true
                         Text {
                             anchors.centerIn: parent
+                            width: parent.width - Style.padMD() * 2
+                            wrapMode: Text.WordWrap
+                            horizontalAlignment: Text.AlignHCenter
                             text: qsTr("Pick a note on the left or create a new Markdown note.")
                             color: theme.muted
                             font.pixelSize: Style.fs(14)
@@ -349,7 +426,7 @@ Item {
 
                 Field {
                     Layout.fillWidth: true
-                    placeholderText: qsTr("Full-text search across all Markdown notes...")
+                    placeholderText: qsTr("Full-text search across notes and quick notes...")
                     text: notesModel.searchQuery
                     onTextChanged: notesModel.searchQuery = text
                 }
@@ -366,12 +443,23 @@ Item {
                         height: Style.dp(50)
                         radius: Math.min(4, theme.radius)
                         color: theme.darkerBackground
-                        border.color: theme.border
-                        border.width: 1
+                        border.color: activeFocus ? theme.foreground : theme.border
+                        border.width: activeFocus ? 2 : 1
+                        activeFocusOnTab: true
+                        function activateResult() {
+                            if (modelData.isQuickNote) {
+                                notesModel.quickSearchQuery = notesModel.searchQuery;
+                                root.subMode = "quick";
+                            } else {
+                                root.selectNote(modelData.relPath, modelData.line);
+                            }
+                        }
+                        Keys.onReturnPressed: activateResult()
+                        Keys.onSpacePressed: activateResult()
 
                         MouseArea {
                             anchors.fill: parent
-                            onClicked: root.selectNote(modelData.relPath, modelData.line)
+                            onClicked: parent.activateResult()
                         }
 
                         ColumnLayout {
@@ -437,8 +525,11 @@ Item {
                         color: modelData.tag === notesModel.selectedTag
                                ? Qt.rgba(theme.accent.r, theme.accent.g, theme.accent.b, 0.14)
                                : theme.darkerBackground
-                        border.color: modelData.tag === notesModel.selectedTag ? theme.accent : theme.border
-                        border.width: 1
+                        border.color: activeFocus ? theme.foreground : (modelData.tag === notesModel.selectedTag ? theme.accent : theme.border)
+                        border.width: activeFocus ? 2 : 1
+                        activeFocusOnTab: true
+                        Keys.onReturnPressed: notesModel.selectedTag = modelData.tag
+                        Keys.onSpacePressed: notesModel.selectedTag = modelData.tag
 
                         MouseArea {
                             anchors.fill: parent
@@ -453,10 +544,22 @@ Item {
                                 text: modelData.tag
                                 color: theme.foreground
                                 font.pixelSize: Style.fs(13)
+                                elide: Text.ElideRight
                                 Layout.fillWidth: true
                             }
                             Chip { text: modelData.count; active: modelData.tag === notesModel.selectedTag }
                         }
+                    }
+
+                    Text {
+                        anchors.centerIn: parent
+                        width: parent.width - Style.padMD() * 2
+                        wrapMode: Text.WordWrap
+                        horizontalAlignment: Text.AlignHCenter
+                        visible: notesModel.tags.length === 0
+                        text: qsTr("No #tags found in notes.")
+                        color: theme.muted
+                        font.pixelSize: Style.fs(13)
                     }
                 }
             }
@@ -481,8 +584,11 @@ Item {
                         height: Style.dp(42)
                         radius: Math.min(4, theme.radius)
                         color: theme.darkerBackground
-                        border.color: theme.border
-                        border.width: 1
+                        border.color: activeFocus ? theme.foreground : theme.border
+                        border.width: activeFocus ? 2 : 1
+                        activeFocusOnTab: true
+                        Keys.onReturnPressed: root.selectNote(modelData, 0)
+                        Keys.onSpacePressed: root.selectNote(modelData, 0)
 
                         MouseArea {
                             anchors.fill: parent
@@ -510,8 +616,13 @@ Item {
 
                     Text {
                         anchors.centerIn: parent
-                        visible: notesModel.selectedTag === ""
-                        text: qsTr("Select a #tag on the left to browse matching notes.")
+                        width: parent.width - Style.padMD() * 2
+                        wrapMode: Text.WordWrap
+                        horizontalAlignment: Text.AlignHCenter
+                        visible: notesModel.selectedTag === "" || notesModel.tagFilteredNotes.length === 0
+                        text: notesModel.selectedTag === ""
+                              ? qsTr("Select a #tag on the left to browse matching notes.")
+                              : qsTr("No notes match this tag.")
                         color: theme.muted
                         font.pixelSize: Style.fs(14)
                     }
@@ -573,14 +684,17 @@ Item {
 
                     delegate: Rectangle {
                         width: ListView.view.width
-                        height: Style.dp(46)
+                        implicitHeight: qnRow.implicitHeight + Style.padXS() * 2
                         radius: Math.min(4, theme.radius)
                         color: theme.darkerBackground
                         border.color: theme.border
                         border.width: 1
 
                         RowLayout {
+                            id: qnRow
                             anchors.fill: parent
+                            anchors.topMargin: Style.padXS()
+                            anchors.bottomMargin: Style.padXS()
                             anchors.leftMargin: Style.padMD()
                             anchors.rightMargin: Style.padSM()
                             spacing: Style.padSM()
@@ -649,7 +763,7 @@ Item {
         modal: true
         parent: Overlay.overlay
         anchors.centerIn: parent
-        width: Math.min(Style.dp(500), root.width - 48)
+        width: Math.min(Style.dp(500), root.width - Style.dp(48))
         padding: Style.padXL()
         closePolicy: Popup.CloseOnEscape
         background: Rectangle {
@@ -661,10 +775,22 @@ Item {
         onOpened: Qt.callLater(function() { newNoteTitleField.forceActiveFocus(); })
 
         contentItem: ColumnLayout {
+            LayoutMirroring.enabled: Qt.application.layoutDirection === Qt.RightToLeft
+            LayoutMirroring.childrenInherit: true
             spacing: Style.padMD()
             Text { text: qsTr("New Markdown Note"); color: theme.foreground; font.pixelSize: Style.fs(18); font.bold: true }
-            Field { id: newNoteTitleField; Layout.fillWidth: true; placeholderText: qsTr("Note Title") }
-            Field { id: newNoteFolderField; Layout.fillWidth: true; placeholderText: qsTr("Folder (. for root, or type new folder)") }
+            Field {
+                id: newNoteTitleField
+                Layout.fillWidth: true
+                placeholderText: qsTr("Note Title")
+                onAccepted: newNoteFolderField.forceActiveFocus()
+            }
+            Field {
+                id: newNoteFolderField
+                Layout.fillWidth: true
+                placeholderText: qsTr("Folder (. for root, or type new folder)")
+                onAccepted: createNoteBtn.clicked()
+            }
 
             Flow {
                 Layout.fillWidth: true
@@ -675,8 +801,11 @@ Item {
                         implicitWidth: nfChip.implicitWidth
                         implicitHeight: nfChip.implicitHeight
                         cursorShape: Qt.PointingHandCursor
+                        activeFocusOnTab: true
                         onClicked: newNoteFolderField.text = modelData
-                        Chip { id: nfChip; text: modelData; active: newNoteFolderField.text === modelData }
+                        Keys.onReturnPressed: newNoteFolderField.text = modelData
+                        Keys.onSpacePressed: newNoteFolderField.text = modelData
+                        Chip { id: nfChip; text: modelData; active: newNoteFolderField.text === modelData; focused: parent.activeFocus }
                     }
                 }
             }
@@ -686,6 +815,7 @@ Item {
                 Item { Layout.fillWidth: true }
                 FlatButton { text: qsTr("Cancel"); onClicked: newNoteDialog.close() }
                 AccentButton {
+                    id: createNoteBtn
                     text: qsTr("Create")
                     onClicked: {
                         if (notesModel.createNote(newNoteTitleField.text, newNoteFolderField.text)) {
@@ -706,7 +836,7 @@ Item {
         modal: true
         parent: Overlay.overlay
         anchors.centerIn: parent
-        width: Math.min(Style.dp(500), root.width - 48)
+        width: Math.min(Style.dp(500), root.width - Style.dp(48))
         padding: Style.padXL()
         closePolicy: Popup.CloseOnEscape
         background: Rectangle {
@@ -718,6 +848,8 @@ Item {
         onOpened: Qt.callLater(function() { editQuickField.forceActiveFocus(); })
 
         contentItem: ColumnLayout {
+            LayoutMirroring.enabled: Qt.application.layoutDirection === Qt.RightToLeft
+            LayoutMirroring.childrenInherit: true
             spacing: Style.padMD()
             Text { text: qsTr("Edit Quick Note"); color: theme.foreground; font.pixelSize: Style.fs(18); font.bold: true }
             Field { id: editQuickField; Layout.fillWidth: true; onAccepted: saveQuickEditBtn.clicked() }
@@ -745,5 +877,18 @@ Item {
     ConfirmDialog {
         id: confirmDeleteQuickDlg
         onConfirmed: notesModel.deleteQuickNote(root.pendingDeleteQuickRaw)
+    }
+
+    ConfirmDialog {
+        id: confirmDiscardDirtyDlg
+        onConfirmed: {
+            root.noteDirty = false;
+            if (root.pendingOpenNewNote) {
+                root.pendingOpenNewNote = false;
+                root.openNewNoteDialog();
+            } else {
+                root.performSelectNote(root.pendingOpenNotePath, root.pendingOpenNoteLine);
+            }
+        }
     }
 }

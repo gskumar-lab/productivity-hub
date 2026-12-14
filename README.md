@@ -12,12 +12,12 @@ See [PLAN.md](PLAN.md) for the full architecture and feature-parity plan.
 
 ## Features
 
-- **Notes & Quick Notes:** Nested Markdown vault with live preview/split editor, line-numbered full-text search, inline `#tag` frequency browser, optional `$EDITOR` integration, and timestamped `quick-notes.txt` capture with Wayland/X11 clipboard copy.
-- **Daily Routine & Streaks:** Midnight/startup rollover into `history.log`, `@Daily` / `@Weekday` / `@Weekend` / `@Mon..@Sun` scheduling, duplicate-safe completion/skip/undo, integrated task Pomodoro, top-3 analytics, consecutive-day streaks, and 30-day history drilldown.
-- **Native Tasks (`todo.txt`) & Checklists:** Self-contained C++ `todo.txt` engine (zero `tuxedo` dependency) supporting `(A–Z)` priorities, `+projects`, `@contexts`, natural-language `due:` dates, `t:` threshold dates, `rec:` recurrence, `done.txt` archiving, `inbox.txt` merge, templates, active `[ ]`/`[x]` checklists, and unchecked-item export.
+- **Notes & Quick Notes:** Nested Markdown vault with monospace Markdown editor, live rendered preview/split view, line-numbered full-text search (covering both vault notes and `quick-notes.txt`), inline `#tag` frequency browser, unsaved-changes protection, optional `$EDITOR` integration, and timestamped `quick-notes.txt` capture with Wayland/X11 clipboard copy.
+- **Daily Routine & Streaks:** Midnight/startup rollover into `history.log`, `@Daily` / `@Weekday` / `@Weekend` / `@Mon..@Sun` scheduling, duplicate-safe completion/skip/undo, task-picker Pomodoro, top-3 analytics, consecutive-day streaks, and 30-day history drilldown.
+- **Native Tasks (`todo.txt`) & Checklists:** Self-contained C++ `todo.txt` engine (zero `tuxedo` dependency) with `(A–F)` priority dropdown, integrated calendar due-date picker, `+projects`, `@contexts`, natural-language `due:` dates, `t:` threshold dates, `rec:` recurrence, `done.txt` archiving, `inbox.txt` merge, templates, active `[ ]`/`[x]` checklists, and unchecked-item export.
 - **Timers, Stopwatch & Pomodoro:** Concurrent countdowns (`10m`, `1h30m`, `45s`, bare minutes), stopwatch with laps, classic/custom Pomodoro cycles, saved presets (`presets.txt`), completion audio & critical alerts, and `/tmp/qtimer.status` + `state/timer.status` updates.
 - **Background Quick Reminders:** Detached worker processes that survive closing the window, write `.job` files, and fire critical notifications with `Snooze 10m` and `Dismiss` actions.
-- **User-Configurable Data Folder & Git Sync:** Change the data directory live in **Settings** (via `xdg-desktop-portal` folder chooser or path field; defaults to `~/.productivity-suite`), toggle autosync and 4-hourly cron notifications, inspect `hub.log` / `sync.log`, and sync with Git remotes.
+- **User-Configurable Data Folder, Background Git Sync & System Tray:** Change the data directory live in **Settings** (via `xdg-desktop-portal` folder chooser or path field; defaults to `~/.productivity-suite`), configure autosync on startup/close (detached background sync on exit so the window closes instantly) and periodic intervals (`1 min`–`2 hours`), toggle **Minimize to Tray on Close**, inspect `hub.log` / `sync.log`, and sync with Git remotes.
 
 ---
 
