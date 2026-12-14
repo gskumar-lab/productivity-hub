@@ -216,7 +216,7 @@ bool Notifier::toggleCron(const QString &tag, const QString &cronLine,
     }
     const QString current = QString::fromUtf8(readProc.readAllStandardOutput());
 
-    const QString stateRoot = QStandardPaths::writableLocation(QStandardPaths::GenericStateLocation);
+    const QString stateRoot = QStandardPaths::writableLocation(QStandardPaths::GenericDataLocation);
     if (!stateRoot.isEmpty()) {
         const QString backupDir = stateRoot + QStringLiteral("/productivity-hub");
         QDir().mkpath(backupDir);
