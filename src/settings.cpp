@@ -5,7 +5,7 @@
 
 Settings::Settings(const QString &appName, QObject *parent)
     : QObject(parent),
-      m_appName(appName.isEmpty() ? QStringLiteral("prodhub") : appName)
+      m_appName(appName.isEmpty() ? QStringLiteral("productivity-hub") : appName)
 {
     QSettings settings(QSettings::IniFormat, QSettings::UserScope, m_appName, m_appName);
     m_dataDir = QDir::cleanPath(settings.value(QStringLiteral("storage/dataDir")).toString().trimmed());

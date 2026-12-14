@@ -41,7 +41,7 @@ class Theme : public QObject {
     Q_PROPERTY(int fontScalePercent READ fontScalePercent NOTIFY changed)
 
 public:
-    explicit Theme(const QString &appName = QStringLiteral("prodhub"),
+    explicit Theme(const QString &appName = QStringLiteral("productivity-hub"),
                    const QString &currentDirectory = {},
                    QObject *parent = nullptr,
                    const QString &hyprctl = {});

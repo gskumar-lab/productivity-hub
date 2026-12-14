@@ -62,7 +62,7 @@ void PortalFilePicker::startRequest(const QString &method, const QString &title,
     m_pending = true;
     m_timeout->start();
 
-    const QString token = QStringLiteral("prodhub%1").arg(++m_counter);
+    const QString token = QStringLiteral("productivity_hub%1").arg(++m_counter);
     QString sender = QDBusConnection::sessionBus().baseService();
     if (sender.startsWith(QLatin1Char(':')))
         sender.remove(0, 1);

@@ -1,4 +1,4 @@
-pkgname=prodhub
+pkgname=productivity-hub
 pkgver=0.1.0
 pkgrel=1
 pkgdesc='Unified Omarchy productivity hub for notes, routines, tasks, checklists, timers, and reminders'
@@ -17,8 +17,8 @@ build() {
 
 package() {
   cd "$startdir/.."
-  install -Dm755 build/prodhub "$pkgdir/usr/bin/prodhub"
+  install -Dm755 build/productivity-hub "$pkgdir/usr/bin/productivity-hub"
   install -Dm644 LICENSE "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
-  install -Dm644 "$startdir/prodhub.svg" "$pkgdir/usr/share/icons/hicolor/scalable/apps/prodhub.svg"
-  install -Dm644 "$startdir/prodhub.desktop" "$pkgdir/usr/share/applications/prodhub.desktop"
+  install -Dm644 "$startdir/productivity-hub.svg" "$pkgdir/usr/share/icons/hicolor/scalable/apps/productivity-hub.svg"
+  install -Dm644 "$startdir/productivity-hub.desktop" "$pkgdir/usr/share/applications/productivity-hub.desktop"
 }

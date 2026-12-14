@@ -27,7 +27,7 @@ cd "$BUILD_DIR"
 
 rm -f "$BUILD_DIR/.qmake.stash"
 
-"$QMAKE_BIN" "$PROJECT_DIR/prodhub.pro"
+"$QMAKE_BIN" "$PROJECT_DIR/productivity-hub.pro"
 make -j"$(nproc)"
 
-echo "Built $BUILD_DIR/prodhub"
+echo "Built $BUILD_DIR/productivity-hub"

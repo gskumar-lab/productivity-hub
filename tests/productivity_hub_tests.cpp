@@ -21,7 +21,7 @@
 #include "timersmodel.h"
 #include "translator.h"
 
-class ProdHubTests : public QObject {
+class ProductivityHubTests : public QObject {
     Q_OBJECT
 
 private slots:
@@ -33,7 +33,7 @@ private slots:
     void themeFallsBackToDefaults()
     {
         QTemporaryDir dir;
-        Theme theme(QStringLiteral("prodhub-test"), dir.path());
+        Theme theme(QStringLiteral("productivity-hub-test"), dir.path());
         QCOMPARE(theme.accent(), QColor(QStringLiteral("#FFD60A")));
         QCOMPARE(theme.accentForeground(), QColor(QStringLiteral("#000000")));
         QCOMPARE(theme.radius(), 0);
@@ -49,7 +49,7 @@ private slots:
                   "background = \"#fafafa\"\n"
                   "red = \"#cc2244\"\n");
 
-        Theme theme(QStringLiteral("prodhub-test"), dir.path());
+        Theme theme(QStringLiteral("productivity-hub-test"), dir.path());
         QCOMPARE(theme.mode(), QStringLiteral("light"));
         QCOMPARE(theme.isDark(), false);
         QCOMPARE(theme.accent(), QColor(QStringLiteral("#112233")));
@@ -68,7 +68,7 @@ private slots:
                                       QFile::ReadOwner | QFile::WriteOwner | QFile::ExeOwner));
         writeFile(response, "{\"int\":0}");
 
-        Theme theme(QStringLiteral("prodhub-test"), dir.path(), nullptr, command);
+        Theme theme(QStringLiteral("productivity-hub-test"), dir.path(), nullptr, command);
         QCOMPARE(theme.radius(), 0);
         writeFile(response, "{\"int\":6}");
         QTRY_COMPARE(theme.radius(), 6);
@@ -100,17 +100,17 @@ private slots:
 
     void settingsPersistsDataDir()
     {
-        const QString appName = QStringLiteral("prodhub-settings-test-%1").arg(QCoreApplication::applicationPid());
+        const QString appName = QStringLiteral("productivity-hub-settings-test-%1").arg(QCoreApplication::applicationPid());
         {
             Settings s(appName);
-            s.setDataDir(QStringLiteral("/tmp/custom-prodhub-data/"));
+            s.setDataDir(QStringLiteral("/tmp/custom-productivity-hub-data/"));
             s.setActiveTab(3);
-            QCOMPARE(s.dataDir(), QStringLiteral("/tmp/custom-prodhub-data"));
+            QCOMPARE(s.dataDir(), QStringLiteral("/tmp/custom-productivity-hub-data"));
             QCOMPARE(s.activeTab(), 3);
         }
         {
             Settings reloaded(appName);
-            QCOMPARE(reloaded.dataDir(), QStringLiteral("/tmp/custom-prodhub-data"));
+            QCOMPARE(reloaded.dataDir(), QStringLiteral("/tmp/custom-productivity-hub-data"));
             QCOMPARE(reloaded.activeTab(), 3);
             reloaded.setDataDir(QString());
             QVERIFY(reloaded.dataDir().isEmpty());
@@ -121,7 +121,7 @@ private slots:
     {
         QTemporaryDir dir1;
         QTemporaryDir dir2;
-        const QString appName = QStringLiteral("prodhub-paths-test-%1").arg(QCoreApplication::applicationPid());
+        const QString appName = QStringLiteral("productivity-hub-paths-test-%1").arg(QCoreApplication::applicationPid());
         Settings settings(appName);
         settings.setDataDir(dir1.path());
 
@@ -160,7 +160,7 @@ private slots:
         bool added = false;
         const QString withMaster = Notifier::toggleCronTagInText(
             base, Notifier::kMasterCronTag,
-            QStringLiteral("0 */4 * * * /usr/bin/prodhub --notify --run"), &added);
+            QStringLiteral("0 */4 * * * /usr/bin/productivity-hub --notify --run"), &added);
         QCOMPARE(added, true);
         QCOMPARE(Notifier::hasCronTag(withMaster, Notifier::kMasterCronTag), true);
         QVERIFY(withMaster.contains(QStringLiteral("/usr/bin/echo keep")));
@@ -431,7 +431,7 @@ private slots:
         writeFile(dirA.path() + QStringLiteral("/data/routine/master.txt"), "Task A\n");
         writeFile(dirB.path() + QStringLiteral("/data/routine/master.txt"), "Task B\n");
 
-        const QString appName = QStringLiteral("prodhub-switch-test-%1").arg(QCoreApplication::applicationPid());
+        const QString appName = QStringLiteral("productivity-hub-switch-test-%1").arg(QCoreApplication::applicationPid());
         Settings settings(appName);
         settings.setDataDir(dirA.path());
 
@@ -462,34 +462,34 @@ private slots:
     void cliCheckTasksRoutingAndSkillInstall()
     {
         QTemporaryDir dir;
-        QVERIFY(Cli::isHeadlessInvocation({QStringLiteral("prodhub"), QStringLiteral("check"), QStringLiteral("--json")}));
-        QVERIFY(Cli::isHeadlessInvocation({QStringLiteral("prodhub"), QStringLiteral("tasks"), QStringLiteral("list")}));
-        QVERIFY(Cli::isHeadlessInvocation({QStringLiteral("prodhub"), QStringLiteral("-r"), QStringLiteral("--status")}));
-        QVERIFY(!Cli::isHeadlessInvocation({QStringLiteral("prodhub"), QStringLiteral("-n")}));
+        QVERIFY(Cli::isHeadlessInvocation({QStringLiteral("productivity-hub"), QStringLiteral("check"), QStringLiteral("--json")}));
+        QVERIFY(Cli::isHeadlessInvocation({QStringLiteral("productivity-hub"), QStringLiteral("tasks"), QStringLiteral("list")}));
+        QVERIFY(Cli::isHeadlessInvocation({QStringLiteral("productivity-hub"), QStringLiteral("-r"), QStringLiteral("--status")}));
+        QVERIFY(!Cli::isHeadlessInvocation({QStringLiteral("productivity-hub"), QStringLiteral("-n")}));
 
         // Add task via native CLI & verify via check --json
         const auto addRes = Cli::handleArguments({
-            QStringLiteral("prodhub"),
+            QStringLiteral("productivity-hub"),
             QStringLiteral("--data-dir"), dir.path(),
             QStringLiteral("tasks"), QStringLiteral("add"),
-            QStringLiteral("Ship prodhub +release due:today")
+            QStringLiteral("Ship productivity-hub +release due:today")
         });
         QCOMPARE(addRes.exitCode, 0);
 
         const auto checkRes = Cli::handleArguments({
-            QStringLiteral("prodhub"),
+            QStringLiteral("productivity-hub"),
             QStringLiteral("--data-dir"), dir.path(),
             QStringLiteral("check"), QStringLiteral("--json")
         });
         QCOMPARE(checkRes.exitCode, 0);
 
         // Legacy GUI routing flags
-        const auto notesRes = Cli::handleArguments({QStringLiteral("prodhub"), QStringLiteral("-n"), QStringLiteral("-s")});
+        const auto notesRes = Cli::handleArguments({QStringLiteral("productivity-hub"), QStringLiteral("-n"), QStringLiteral("-s")});
         QCOMPARE(notesRes.exitCode, -1);
         QCOMPARE(notesRes.guiAction, QStringLiteral("notes"));
         QCOMPARE(notesRes.guiArg, QStringLiteral("search"));
 
-        const auto timerRes = Cli::handleArguments({QStringLiteral("prodhub"), QStringLiteral("-t"), QStringLiteral("countdown"), QStringLiteral("10m")});
+        const auto timerRes = Cli::handleArguments({QStringLiteral("productivity-hub"), QStringLiteral("-t"), QStringLiteral("countdown"), QStringLiteral("10m")});
         QCOMPARE(timerRes.exitCode, -1);
         QCOMPARE(timerRes.guiAction, QStringLiteral("timers"));
         QCOMPARE(timerRes.guiArg, QStringLiteral("countdown|10m"));
@@ -516,5 +516,5 @@ private:
     }
 };
 
-QTEST_MAIN(ProdHubTests)
-#include "prodhub_tests.moc"
+QTEST_MAIN(ProductivityHubTests)
+#include "productivity_hub_tests.moc"

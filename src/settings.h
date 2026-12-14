@@ -11,7 +11,7 @@ class Settings : public QObject {
     Q_PROPERTY(int activeTab READ activeTab WRITE setActiveTab NOTIFY activeTabChanged)
 
 public:
-    explicit Settings(const QString &appName = QStringLiteral("prodhub"),
+    explicit Settings(const QString &appName = QStringLiteral("productivity-hub"),
                       QObject *parent = nullptr);
 
     QString dataDir() const { return m_dataDir; }

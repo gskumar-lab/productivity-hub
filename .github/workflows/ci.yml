@@ -43,15 +43,15 @@ jobs:
       - name: Build Debian package
         run: |
           ./debian/build-deb.sh
-          DEB_PATH=$(ls build/prodhub_*.deb)
+          DEB_PATH=$(ls build/productivity-hub_*.deb)
           dpkg-deb -I "$DEB_PATH"
           dpkg-deb -c "$DEB_PATH"
 
       - name: Upload Debian package artifact
         uses: actions/upload-artifact@v4
         with:
-          name: prodhub-deb
-          path: build/prodhub_*.deb
+          name: productivity-hub-deb
+          path: build/productivity-hub_*.deb
 
   verify-deb-runtime:
     needs: build-and-test
@@ -61,18 +61,18 @@ jobs:
       - name: Download Debian package
         uses: actions/download-artifact@v4
         with:
-          name: prodhub-deb
+          name: productivity-hub-deb
 
       - name: Install .deb and verify QML runtime startup
         run: |
           sudo apt-get update
-          DEB_PATH=$(ls prodhub_*.deb)
+          DEB_PATH=$(ls productivity-hub_*.deb)
           sudo apt-get install -y --no-install-recommends "./$DEB_PATH"
           set +e
-          HOME=$(mktemp -d) QT_QPA_PLATFORM=offscreen timeout 3 /usr/bin/prodhub
+          HOME=$(mktemp -d) QT_QPA_PLATFORM=offscreen timeout 3 /usr/bin/productivity-hub
           rc=$?
           set -e
           if [ "$rc" -ne 124 ]; then
-            echo "prodhub exited unexpectedly with status $rc"
+            echo "productivity-hub exited unexpectedly with status $rc"
             exit 1
           fi

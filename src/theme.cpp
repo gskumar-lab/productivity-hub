@@ -14,7 +14,7 @@
 
 Theme::Theme(const QString &appName, const QString &directory, QObject *parent, const QString &hyprctl)
     : QObject(parent),
-      m_appName(appName.isEmpty() ? QStringLiteral("prodhub") : appName),
+      m_appName(appName.isEmpty() ? QStringLiteral("productivity-hub") : appName),
       m_directory(directory.isEmpty() ? QDir::homePath() + QStringLiteral("/.local/state/omarchy/current")
                                       : directory),
       m_persistSettings(directory.isEmpty())

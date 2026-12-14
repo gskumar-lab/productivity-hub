@@ -1,6 +1,6 @@
 QT += core gui qml quick quickcontrols2 testlib dbus
 CONFIG += c++17 testcase
-TARGET = prodhub_tests
+TARGET = productivity_hub_tests
 TEMPLATE = app
 
 INCLUDEPATH += ../src
@@ -24,7 +24,7 @@ HEADERS += \
     ../src/translator.h
 
 SOURCES += \
-    prodhub_tests.cpp \
+    productivity_hub_tests.cpp \
     ../src/cli.cpp \
     ../src/corepaths.cpp \
     ../src/dbusactivation.cpp \

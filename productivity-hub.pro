@@ -1,18 +1,18 @@
 QT += core gui qml quick quickcontrols2 dbus
 
 CONFIG += c++17 release
-TARGET = prodhub
+TARGET = productivity-hub
 TEMPLATE = app
 
 isEmpty(PREFIX): PREFIX = /usr
 
 target.path = $$PREFIX/bin
-desktop.files = pkgbuild/prodhub.desktop
+desktop.files = pkgbuild/productivity-hub.desktop
 desktop.path = $$PREFIX/share/applications
-icon.files = pkgbuild/prodhub.svg
+icon.files = pkgbuild/productivity-hub.svg
 icon.path = $$PREFIX/share/icons/hicolor/scalable/apps
 license.files = LICENSE
-license.path = $$PREFIX/share/licenses/prodhub
+license.path = $$PREFIX/share/licenses/productivity-hub
 INSTALLS += target desktop icon license
 
 HEADERS += \

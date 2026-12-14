@@ -24,7 +24,7 @@ public:
     static bool send(const QString &title, const QString &body,
                      const QString &urgency = QStringLiteral("normal"),
                      int timeoutMs = 3000,
-                     const QString &icon = QStringLiteral("prodhub"));
+                     const QString &icon = QStringLiteral("productivity-hub"));
 
     // Sends a notification with action buttons and blocks up to waitMs for user response.
     // Returns the clicked action key (e.g. "snooze", "dismiss", "open"), or empty on close/timeout.
@@ -32,7 +32,7 @@ public:
                                    const QList<QPair<QString, QString>> &actions,
                                    const QString &urgency = QStringLiteral("normal"),
                                    int timeoutMs = 0,
-                                   const QString &icon = QStringLiteral("prodhub"),
+                                   const QString &icon = QStringLiteral("productivity-hub"),
                                    int waitMs = 3600000);
 
     // Pure crontab transformation helpers (unit-testable without touching user crontab).

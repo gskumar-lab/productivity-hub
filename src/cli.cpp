@@ -34,9 +34,9 @@ QTextStream &err()
 
 void printMainHelp()
 {
-    out() << "Productivity Hub (prodhub)\n"
+    out() << "Productivity Hub (productivity-hub)\n"
              "==========================\n"
-             "Usage: prodhub [COMMAND|MODULE] [ARGS...]\n\n"
+             "Usage: productivity-hub [COMMAND|MODULE] [ARGS...]\n\n"
              "Commands:\n"
              "  open                         Open the Productivity Hub window\n"
              "  check [--json]               Validate data folder and print summary totals\n"
@@ -62,7 +62,7 @@ void printMainHelp()
 void printNotesHelp()
 {
     out() << "Notes Vault Helper\n"
-             "Usage: prodhub --notes [OPTIONS]\n"
+             "Usage: productivity-hub --notes [OPTIONS]\n"
              "  -n,  --new          Open New Note dialog\n"
              "  -v,  --view         Browse notes vault\n"
              "  -r,  --read         Browse notes preview\n"
@@ -76,7 +76,7 @@ void printNotesHelp()
 void printTimersHelp()
 {
     out() << "QTimer Helper\n"
-             "Usage: prodhub --timers [COMMAND] [ARGS...]\n"
+             "Usage: productivity-hub --timers [COMMAND] [ARGS...]\n"
              "  c, countdown <time>   Start a countdown (e.g. 10m, 1h30m)\n"
              "  s, stopwatch          Start a stopwatch\n"
              "  p, pomodoro <w> <b>   Start a Pomodoro (e.g. 25m 5m)\n"
@@ -87,7 +87,7 @@ void printTimersHelp()
 void printRoutineHelp()
 {
     out() << "Routine Planner Helper\n"
-             "Usage: prodhub --routine [OPTIONS]\n"
+             "Usage: productivity-hub --routine [OPTIONS]\n"
              "  --pomodoro   Launch Pomodoro timer UI directly\n"
              "  --notify     Desktop alert if tasks remain today\n"
              "  --status     Output plain text status for Waybar/tmux\n";
@@ -97,20 +97,20 @@ void printRoutineHelp()
 void printTasksHelp()
 {
     out() << "Tasks & Checklists Helper\n"
-             "Usage: prodhub --tasks [OPTIONS]\n"
+             "Usage: productivity-hub --tasks [OPTIONS]\n"
              "  -l,  --launch             Open Tasks workspace\n"
              "  -a,  --add                Open quick-add task focus\n"
              "  -c,  --checklists         Open Checklists view\n"
              "  -rt, --reminders-today    Check today's tasks and notify\n"
              "  -ro, --reminders-overdue  Check overdue tasks and notify\n\n"
-             "Headless subcommands: prodhub tasks <list|add|done|pri|depri|del|archive> [--json]\n";
+             "Headless subcommands: productivity-hub tasks <list|add|done|pri|depri|del|archive> [--json]\n";
     out().flush();
 }
 
 void printRemindersHelp()
 {
     out() << "Quick Reminders Helper\n"
-             "Usage: prodhub --reminder [OPTIONS]\n"
+             "Usage: productivity-hub --reminder [OPTIONS]\n"
              "  -a, --add <time> <msg>  Set a reminder (e.g. 15m \"Check oven\")\n"
              "  -l, --list              List active reminders\n"
              "  -k, --kill <id>         Cancel an active reminder by ID\n"
@@ -121,7 +121,7 @@ void printRemindersHelp()
 void printNotifyHelp()
 {
     out() << "Master Notifications Helper\n"
-             "Usage: prodhub --notify [OPTIONS]\n"
+             "Usage: productivity-hub --notify [OPTIONS]\n"
              "  --run           Run all master notifications now\n"
              "  --startup       Wait 5s then run all master notifications\n"
              "  --toggle-cron   Toggle the 4-hourly master cron job\n"
@@ -180,19 +180,19 @@ int runCheck(CorePaths &paths, GitSync &gitSync, NotesModel &notes, RoutineModel
 int runSkillInstall(const QStringList &args)
 {
     const bool json = args.contains(QStringLiteral("--json"));
-    const QString directory = QDir::homePath() + QStringLiteral("/.agents/skills/prodhub");
+    const QString directory = QDir::homePath() + QStringLiteral("/.agents/skills/productivity-hub");
     const QString target = directory + QStringLiteral("/SKILL.md");
 
     QFile source(QStringLiteral(":/skill/SKILL.md"));
     if (!source.open(QIODevice::ReadOnly)) {
-        err() << "prodhub: bundled skill could not be read.\n";
+        err() << "productivity-hub: bundled skill could not be read.\n";
         err().flush();
         return 1;
     }
 
     QString writeErr;
     if (!CorePaths::writeFileAtomically(target, source.readAll(), &writeErr)) {
-        err() << "prodhub: " << writeErr << "\n";
+        err() << "productivity-hub: " << writeErr << "\n";
         err().flush();
         return 1;
     }
@@ -203,7 +203,7 @@ int runSkillInstall(const QStringList &args)
         obj.insert(QStringLiteral("path"), target);
         out() << QString::fromUtf8(QJsonDocument(obj).toJson(QJsonDocument::Indented));
     } else {
-        out() << "Installed prodhub skill at " << target << "\n";
+        out() << "Installed productivity-hub skill at " << target << "\n";
     }
     out().flush();
     return 0;
@@ -268,14 +268,14 @@ int runTasksCli(const QStringList &subArgs, TasksModel &tasks)
     if (cmd == QStringLiteral("add") || cmd == QStringLiteral("a")) {
         const QString text = rest.join(QLatin1Char(' ')).trimmed();
         if (text.isEmpty())
-            return printJsonResult(false, QStringLiteral("Usage: prodhub tasks add <text>"));
+            return printJsonResult(false, QStringLiteral("Usage: productivity-hub tasks add <text>"));
         const bool ok = tasks.addTask(text);
         return printJsonResult(ok, ok ? QStringLiteral("Task added.") : QStringLiteral("Failed to add task."));
     }
 
     if (cmd == QStringLiteral("done") || cmd == QStringLiteral("do")) {
         if (rest.isEmpty())
-            return printJsonResult(false, QStringLiteral("Usage: prodhub tasks done <line_number>"));
+            return printJsonResult(false, QStringLiteral("Usage: productivity-hub tasks done <line_number>"));
         int doneCount = 0;
         for (const QString &r : rest) {
             if (tasks.toggleDone(r.toInt()))
@@ -286,21 +286,21 @@ int runTasksCli(const QStringList &subArgs, TasksModel &tasks)
 
     if (cmd == QStringLiteral("pri") || cmd == QStringLiteral("p")) {
         if (rest.size() < 2)
-            return printJsonResult(false, QStringLiteral("Usage: prodhub tasks pri <line_number> <A-Z>"));
+            return printJsonResult(false, QStringLiteral("Usage: productivity-hub tasks pri <line_number> <A-Z>"));
         const bool ok = tasks.setPriority(rest.at(0).toInt(), rest.at(1));
         return printJsonResult(ok, ok ? QStringLiteral("Priority updated.") : QStringLiteral("Invalid line or priority."));
     }
 
     if (cmd == QStringLiteral("depri") || cmd == QStringLiteral("dp")) {
         if (rest.isEmpty())
-            return printJsonResult(false, QStringLiteral("Usage: prodhub tasks depri <line_number>"));
+            return printJsonResult(false, QStringLiteral("Usage: productivity-hub tasks depri <line_number>"));
         const bool ok = tasks.setPriority(rest.at(0).toInt(), QString());
         return printJsonResult(ok, ok ? QStringLiteral("Priority removed.") : QStringLiteral("Invalid line."));
     }
 
     if (cmd == QStringLiteral("del") || cmd == QStringLiteral("rm")) {
         if (rest.isEmpty())
-            return printJsonResult(false, QStringLiteral("Usage: prodhub tasks del <line_number>"));
+            return printJsonResult(false, QStringLiteral("Usage: productivity-hub tasks del <line_number>"));
         const bool ok = tasks.deleteTask(rest.at(0).toInt());
         return printJsonResult(ok, ok ? QStringLiteral("Task deleted.") : QStringLiteral("Invalid line."));
     }
@@ -310,7 +310,7 @@ int runTasksCli(const QStringList &subArgs, TasksModel &tasks)
         return printJsonResult(true, QStringLiteral("Archived %1 completed task(s).").arg(count));
     }
 
-    err() << "prodhub tasks: unknown subcommand '" << cmd << "'\n";
+    err() << "productivity-hub tasks: unknown subcommand '" << cmd << "'\n";
     err().flush();
     return 2;
 }
@@ -406,7 +406,7 @@ Cli::ParseResult Cli::handleArguments(const QStringList &rawArgs)
         return result;
     }
     if (cmd == QStringLiteral("-V") || cmd == QStringLiteral("--version") || cmd == QStringLiteral("version")) {
-        out() << "prodhub 0.1.0\n";
+        out() << "productivity-hub 0.1.0\n";
         out().flush();
         result.exitCode = 0;
         return result;
@@ -415,7 +415,7 @@ Cli::ParseResult Cli::handleArguments(const QStringList &rawArgs)
         if (!rest.isEmpty() && rest.first() == QStringLiteral("install")) {
             result.exitCode = runSkillInstall(rest.mid(1));
         } else {
-            err() << "prodhub: use 'prodhub skill install [--json]'\n";
+            err() << "productivity-hub: use 'productivity-hub skill install [--json]'\n";
             err().flush();
             result.exitCode = 2;
         }
@@ -604,7 +604,7 @@ Cli::ParseResult Cli::handleArguments(const QStringList &rawArgs)
         }
         if (sub == QStringLiteral("-k") || sub == QStringLiteral("--kill")) {
             if (rest.size() < 2) {
-                err() << "Usage: prodhub --reminder --kill <id>\n";
+                err() << "Usage: productivity-hub --reminder --kill <id>\n";
                 err().flush();
                 result.exitCode = 1;
                 return result;
@@ -624,7 +624,7 @@ Cli::ParseResult Cli::handleArguments(const QStringList &rawArgs)
         }
         if (sub == QStringLiteral("-a") || sub == QStringLiteral("--add")) {
             if (rest.size() < 3) {
-                err() << "Usage: prodhub --reminder --add <time> <message>\n";
+                err() << "Usage: productivity-hub --reminder --add <time> <message>\n";
                 err().flush();
                 result.exitCode = 1;
                 return result;
@@ -674,7 +674,7 @@ Cli::ParseResult Cli::handleArguments(const QStringList &rawArgs)
         return result;
     }
 
-    err() << "prodhub: unknown option '" << cmd << "'\nTry 'prodhub --help' for usage.\n";
+    err() << "productivity-hub: unknown option '" << cmd << "'\nTry 'productivity-hub --help' for usage.\n";
     err().flush();
     result.exitCode = 2;
     return result;

@@ -1,4 +1,4 @@
-Name:           prodhub
+Name:           productivity-hub
 Version:        0.1.0
 Release:        1%{?dist}
 Summary:        Unified keyboard-driven productivity hub
@@ -28,9 +28,9 @@ native todo.txt tasks, checklists, timers, and reminders with Git sync.
 mkdir -p build
 cd build
 if command -v qmake6 >/dev/null 2>&1; then
-    qmake6 ../prodhub.pro PREFIX=%{_prefix}
+    qmake6 ../productivity-hub.pro PREFIX=%{_prefix}
 else
-    qmake-qt6 ../prodhub.pro PREFIX=%{_prefix}
+    qmake-qt6 ../productivity-hub.pro PREFIX=%{_prefix}
 fi
 %make_build
 

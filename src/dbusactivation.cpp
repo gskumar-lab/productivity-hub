@@ -4,9 +4,9 @@
 #include <QDBusMessage>
 
 namespace {
-const auto kServiceName = QStringLiteral("org.omarchy.prodhub");
-const auto kObjectPath = QStringLiteral("/org/omarchy/prodhub");
-const auto kInterfaceName = QStringLiteral("org.omarchy.prodhub");
+const auto kServiceName = QStringLiteral("org.omarchy.productivity_hub");
+const auto kObjectPath = QStringLiteral("/org/omarchy/productivity_hub");
+const auto kInterfaceName = QStringLiteral("org.omarchy.productivity_hub");
 } // namespace
 
 DBusActivation::DBusActivation(QObject *parent)

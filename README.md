@@ -1,4 +1,4 @@
-# Productivity Hub (`prodhub`)
+# Productivity Hub (`productivity-hub`)
 
 ![Productivity Hub](screenshot.png)
 
@@ -44,23 +44,23 @@ All headless commands work without a display (`QT_QPA_PLATFORM=offscreen` is set
 
 | Command | Purpose |
 |---|---|
-| `prodhub` / `prodhub open` | Launch or raise the Productivity Hub window |
-| `prodhub check [--json]` | Validate data directory and print summary counts |
-| `prodhub tasks <list\|add\|done\|pri\|depri\|del\|archive> [--json]` | Manage `todo.txt` tasks headlessly |
-| `prodhub skill install [--json]` | Install the bundled AI agent skill to `~/.agents/skills/prodhub/SKILL.md` |
-| `prodhub -n \| -q \| -r \| -k \| -t \| -m \| -l` | Deep-link to Notes, Quick Note, Routine, Tasks, Timers, Reminders, or Logs |
-| `prodhub --routine --status \| --notify \| --pomodoro` | Waybar/tmux status line, desktop alert, or Routine Pomodoro |
-| `prodhub --tasks -rt \| -ro \| -a \| -c` | Today/overdue task notifications, quick-add, or checklists |
-| `prodhub --reminder -a <time> <msg> \| -l \| -k <id> \| -n` | Add, list, kill, or summarize background reminders |
-| `prodhub --notify --run \| --startup \| --toggle-cron \| --status` | Master notification dispatcher & 4-hourly cron toggle |
-| `prodhub --sync` / `prodhub --autosync` | Run Git sync now or toggle `.autosync` |
+| `productivity-hub` / `productivity-hub open` | Launch or raise the Productivity Hub window |
+| `productivity-hub check [--json]` | Validate data directory and print summary counts |
+| `productivity-hub tasks <list\|add\|done\|pri\|depri\|del\|archive> [--json]` | Manage `todo.txt` tasks headlessly |
+| `productivity-hub skill install [--json]` | Install the bundled AI agent skill to `~/.agents/skills/productivity-hub/SKILL.md` |
+| `productivity-hub -n \| -q \| -r \| -k \| -t \| -m \| -l` | Deep-link to Notes, Quick Note, Routine, Tasks, Timers, Reminders, or Logs |
+| `productivity-hub --routine --status \| --notify \| --pomodoro` | Waybar/tmux status line, desktop alert, or Routine Pomodoro |
+| `productivity-hub --tasks -rt \| -ro \| -a \| -c` | Today/overdue task notifications, quick-add, or checklists |
+| `productivity-hub --reminder -a <time> <msg> \| -l \| -k <id> \| -n` | Add, list, kill, or summarize background reminders |
+| `productivity-hub --notify --run \| --startup \| --toggle-cron \| --status` | Master notification dispatcher & 4-hourly cron toggle |
+| `productivity-hub --sync` / `productivity-hub --autosync` | Run Git sync now or toggle `.autosync` |
 
 ---
 
 ## Building & Installing Across Linux Distros
 
 ```sh
-git clone <repo-url> prodhub && cd prodhub
+git clone git@github.com:gskumar-lab/productivity-hub.git && cd productivity-hub
 ./bin/build
 ./bin/test
 ./bin/install
@@ -69,5 +69,5 @@ git clone <repo-url> prodhub && cd prodhub
 `./bin/install` automatically detects your distribution family:
 - **Arch Linux / Omarchy / Manjaro / EndeavourOS:** Builds and installs via `pkgbuild/PKGBUILD` (`makepkg -fsi`).
 - **Debian / Ubuntu / Linux Mint / Pop!_OS:** Builds a `.deb` package via `debian/build-deb.sh` and installs dependencies (`qt6-base-dev`, `qt6-declarative-dev`, `qml6-module-*`).
-- **Fedora / RHEL / Rocky / Alma / openSUSE:** Builds an `.rpm` package via `rpm/build-rpm.sh` (`rpm/prodhub.spec`).
+- **Fedora / RHEL / Rocky / Alma / openSUSE:** Builds an `.rpm` package via `rpm/build-rpm.sh` (`rpm/productivity-hub.spec`).
 - **Other Linux distributions:** Installs binary, `.desktop`, SVG icon, and license to `/usr/local`.

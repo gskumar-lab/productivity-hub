@@ -1,4 +1,4 @@
-# `prodhub` — Complete Rewrite Plan for Omarchy Productivity Suite
+# `productivity-hub` — Complete Rewrite Plan for Omarchy Productivity Suite
 
 A native C++17 / Qt 6 Quick rewrite of `~/.productivity-suite` built according to the `omarchy-app` skill and the `~/Work/theming` Omarchy design system, providing **100% feature and data parity** across all 7 existing scripts (`prod-hub`, `prod-notes`, `prod-timers`, `prod-routine`, `prod-tasks`, `prod-reminders`, `prod-notify`, and `lib/core.sh`).
 
@@ -6,10 +6,10 @@ A native C++17 / Qt 6 Quick rewrite of `~/.productivity-suite` built according t
 
 ## 1. Project Identity & Standards (`omarchy-app` Skill)
 
-- **Project Path:** `~/Work/prodhub` (Git repository initialized)
-- **Binary / Package / Wayland `app_id` / Icon / Desktop ID:** `prodhub`
+- **Project Path:** `~/Work/productivity-hub` (Git repository initialized)
+- **Binary / Package / Wayland `app_id` / Icon / Desktop ID:** `productivity-hub`
 - **Display Name:** `Productivity Hub`
-- **Build System:** `qmake6` + `make` (`prodhub.pro`, `bin/build`, `bin/test`, `bin/install` via `makepkg -fsi`)
+- **Build System:** `qmake6` + `make` (`productivity-hub.pro`, `bin/build`, `bin/test`, `bin/install` via `makepkg -fsi`)
 - **Framework:** `QGuiApplication` (never `QApplication`), Qt 6 Quick + Material Dark (`Material.theme`, `Material.accent`, `Material.roundedScale: theme.radius`), `QtDBus`, `QtTest`
 - **Design System (`~/Work/theming`):**
   - Live `Theme` watching `~/.local/state/omarchy/current/theme/colors.toml` (with ancestor watching & symlink re-arming, fallback `#FFD60A`)
@@ -40,7 +40,7 @@ A native C++17 / Qt 6 Quick rewrite of `~/.productivity-suite` built according t
    - **Optional integrations only:** `git` (for sync), `crontab` (for scheduled reminder jobs), `$EDITOR` (optional "Edit externally" button), and `paplay`/`pw-play` fallback (`QtMultimedia` primary for audio alerts) are detected cleanly; any missing optional tool is reported clearly in the UI (`NotificationBanner`) instead of failing silently.
 2. **User-Configurable Data Folder (in Settings):**
    - Users can set and switch the root data folder directly inside **Settings** (via `PortalFilePicker` folder chooser or path field) without editing config files or restarting the app.
-   - **Resolution Precedence:** (1) `--data-dir <path>` CLI override / unit-test temp path -> (2) explicit `SUITE_ROOT` / `PRODHUB_DATA_DIR` environment override -> (3) user-configured path persisted in `QSettings` (`dataDir`) -> (4) default `~/.productivity-suite` (auto-initializing subdirectories `data/{notes,routine,Todo/checklists/active,timers}` and `state/reminders` on first use or folder switch without touching existing files).
+   - **Resolution Precedence:** (1) `--data-dir <path>` CLI override / unit-test temp path -> (2) explicit `SUITE_ROOT` / `PRODUCTIVITY_HUB_DATA_DIR` environment override -> (3) user-configured path persisted in `QSettings` (`dataDir`) -> (4) default `~/.productivity-suite` (auto-initializing subdirectories `data/{notes,routine,Todo/checklists/active,timers}` and `state/reminders` on first use or folder switch without touching existing files).
    - Switching the data folder in Settings validates writability, stops/flushes pending writes, updates `CorePaths`, and live-reloads every model (`NotesModel`, `RoutineModel`, `TasksModel`, `TimersModel`, `RemindersModel`, `GitSync`).
 3. **Resilience & Concurrency:**
    - All writes are atomic (`QSaveFile` or sibling temp + rename) and `QFileSystemWatcher` debounces external edits (e.g., from `$EDITOR` or `git pull --rebase`).
@@ -53,7 +53,7 @@ A native C++17 / Qt 6 Quick rewrite of `~/.productivity-suite` built according t
 
 Development proceeds strictly **one phase/step at a time** with clean Git hygiene:
 1. **Scaffold & Ignore First:** Commit `.gitignore` before any source or build files so `/build/`, `/pkgbuild/pkg/`, `/pkgbuild/src/`, and `*.pkg.tar.*` are never tracked.
-2. **Focused Sequential Commits:** Each phase (or cohesive sub-step within a phase) lands as its own commit on `main` (or short-lived feature branch fast-forward merged to `main`) with a short, imperative commit message following `omarchy-app` conventions (e.g., `"Scaffold prodhub shell and Omarchy theme"`, `"Implement native todo.txt task engine"`, `"Add detached quick reminder daemon"`).
+2. **Focused Sequential Commits:** Each phase (or cohesive sub-step within a phase) lands as its own commit on `main` (or short-lived feature branch fast-forward merged to `main`) with a short, imperative commit message following `omarchy-app` conventions (e.g., `"Scaffold productivity-hub shell and Omarchy theme"`, `"Implement native todo.txt task engine"`, `"Add detached quick reminder daemon"`).
 3. **Pre-Commit Verification Gate:** Before **every** commit:
    - Run `./bin/build` (zero compiler errors; clean release build)
    - Run `./bin/test` (all Qt Test cases passing offscreen)
@@ -67,10 +67,10 @@ Development proceeds strictly **one phase/step at a time** with clean Git hygien
 Target coverage across the major Linux distribution families (**Arch**, **Debian/Ubuntu**, **Fedora/RHEL**, **openSUSE**, plus generic source installs):
 
 - **Packaging Targets:**
-  - **Arch Linux / Omarchy / Manjaro / EndeavourOS:** `pkgbuild/PKGBUILD`, `prodhub.desktop`, `prodhub.svg` (`bin/install` via `makepkg -fsi`).
+  - **Arch Linux / Omarchy / Manjaro / EndeavourOS:** `pkgbuild/PKGBUILD`, `productivity-hub.desktop`, `productivity-hub.svg` (`bin/install` via `makepkg -fsi`).
   - **Debian / Ubuntu / Linux Mint / Pop!_OS:** `debian/{control,rules,changelog,build-deb.sh}` producing `.deb` packages (`libqt6core6t64 | libqt6core6` transition-safe dependencies + all required `qml6-module-*` packages).
-  - **Fedora / RHEL / Rocky / Alma / openSUSE:** `rpm/{prodhub.spec,build-rpm.sh}` producing `.rpm` packages (handling `qmake6` vs `qmake-qt6` and `qt6-qtbase`/`qt6-qtdeclarative` naming).
-  - **Generic / Source (`PREFIX`):** `prodhub.pro` `INSTALLS` target (`make install`) + `bin/build` / `bin/test` auto-detecting `qmake6` or `qmake-qt6` so Void, Alpine, NixOS, Gentoo, etc. build cleanly.
+  - **Fedora / RHEL / Rocky / Alma / openSUSE:** `rpm/{productivity-hub.spec,build-rpm.sh}` producing `.rpm` packages (handling `qmake6` vs `qmake-qt6` and `qt6-qtbase`/`qt6-qtdeclarative` naming).
+  - **Generic / Source (`PREFIX`):** `productivity-hub.pro` `INSTALLS` target (`make install`) + `bin/build` / `bin/test` auto-detecting `qmake6` or `qmake-qt6` so Void, Alpine, NixOS, Gentoo, etc. build cleanly.
 - **Qt 6.2 / 6.4+ API Compatibility:**
   - Target baseline Qt 6.2/6.4 APIs (so Ubuntu 22.04 LTS, Debian 12 Bookworm, Ubuntu 24.04 LTS, Fedora, and Arch all compile and run cleanly without Qt 6.6+ only QML/C++ APIs).
   - Use `Number.toLocaleString(Qt.locale())` for locale formatting and guard/avoid version-restricted Material attached properties (`Material.roundedScale` handled safely or via explicit container `radius` fallback if running on < Qt 6.5).
@@ -80,14 +80,14 @@ Target coverage across the major Linux distribution families (**Arch**, **Debian
   - **Terminal Launcher:** Honors `$TERMINAL`, falling back cleanly across `xdg-terminal-exec`, `foot`, `kitty`, `alacritty`, `ghostty`, `gnome-terminal`, `konsole`, `xfce4-terminal`, or `xterm` when launching optional `$EDITOR`.
   - **File/Folder Chooser:** Uses `org.freedesktop.portal.FileChooser` (`PortalFilePicker`) with clean manual path fallback if no portal backend is running.
 - **Automated CI Verification (`.github/workflows/ci.yml`):**
-  - Ubuntu LTS build + `bin/test` + `.deb` package build + `dpkg-deb` install & offscreen smoke test (`prodhub check --json` + QML startup).
+  - Ubuntu LTS build + `bin/test` + `.deb` package build + `dpkg-deb` install & offscreen smoke test (`productivity-hub check --json` + QML startup).
   - Fedora container / RPM build verification (`rpmbuild`) + Arch `PKGBUILD` lint/check.
 
 ---
 
 ## 2. User-Configurable Data Directory & Format Compatibility
 
-By default `prodhub` points to `~/.productivity-suite` (or any folder the user picks in **Settings**), honoring `--data-dir`, `SUITE_ROOT`, and module-specific env overrides (`NOTES_DIR`, `ROUTINE_DIR`, `TODO_DIR`, `TODO_FILE`, `TIMERS_DATA_DIR`, `TERMINAL` with cross-distro fallback, and `EDITOR` defaulting to `vim`/`nano`/`vi`). It preserves **every existing file format** inside `<DataRoot>/` so existing vaults, tasks, routines, presets, and git remotes work out-of-the-box:
+By default `productivity-hub` points to `~/.productivity-suite` (or any folder the user picks in **Settings**), honoring `--data-dir`, `SUITE_ROOT`, and module-specific env overrides (`NOTES_DIR`, `ROUTINE_DIR`, `TODO_DIR`, `TODO_FILE`, `TIMERS_DATA_DIR`, `TERMINAL` with cross-distro fallback, and `EDITOR` defaulting to `vim`/`nano`/`vi`). It preserves **every existing file format** inside `<DataRoot>/` so existing vaults, tasks, routines, presets, and git remotes work out-of-the-box:
 
 | Domain | Path (relative to `<DataRoot>`) | Format & Behavior |
 |---|---|---|
@@ -114,7 +114,7 @@ By default `prodhub` points to `~/.productivity-suite` (or any folder the user p
   4. **Timers** (Countdown, Stopwatch, Pomodoro, Presets)
   5. **Reminders** (Active Reminder Daemons + Quick Scheduler)
   6. **Sync & System** (Git Sync, Options, Cron Toggles, Logs)
-- **Single-Instance D-Bus Activation (`org.omarchy.prodhub`):** Launching with flags (`--notes`, `--tasks`, `--routine`, etc.) focuses an existing window on that tab/dialog or opens a new window if none is running.
+- **Single-Instance D-Bus Activation (`org.omarchy.productivity_hub`):** Launching with flags (`--notes`, `--tasks`, `--routine`, etc.) focuses an existing window on that tab/dialog or opens a new window if none is running.
 - **Settings & Options Parity:**
   - **Data Folder Setting:** View current `<DataRoot>`, choose a new folder via `PortalFilePicker` (or enter path), validate/initialize folder layout, and live-reload all modules without restart
   - Toggle Autosync (`.autosync` create/remove + notification)
@@ -133,7 +133,7 @@ By default `prodhub` points to `~/.productivity-suite` (or any folder the user p
   - **Tag Browser (`#`):** Scans all `.md` files for inline `#tag` tokens (`(^|\s)#[a-zA-Z0-9_-]+`), lists tags sorted by frequency count, filters notes containing selected tag
   - **Delete Note (`Ctrl+D`):** Confirmation dialog before removing file; triggers autosync
 - **Quick Notes (`data/notes/quick-notes.txt`):**
-  - **Quick Capture (`prodhub --quicknote` or `Ctrl+Shift+N`):** Fast single-line prompt appending `YYYY-MM-DD HH:MM:SS - <note>`, notification + autosync
+  - **Quick Capture (`productivity-hub --quicknote` or `Ctrl+Shift+N`):** Fast single-line prompt appending `YYYY-MM-DD HH:MM:SS - <note>`, notification + autosync
   - **Quick Notes Browser:** Reverse-chronological searchable list; `Enter` copies clean note text (stripping `YYYY-MM-DD HH:MM:SS - ` prefix) to Wayland clipboard (`QGuiApplication::clipboard()`); `Ctrl+E` edits; `Ctrl+D` deletes line with confirmation
 
 ### Module 3 — Daily Routine & Habit Tracker (`prod-routine`)
@@ -158,9 +158,9 @@ By default `prodhub` points to `~/.productivity-suite` (or any folder the user p
     - `T`: **Analytics & Streaks View** — Top 3 Most Completed (`DONE`), Top 3 Most Missed (`MISSED`), Top 3 Most Skipped (`SKIPPED`), and Current Consecutive-Day Streaks (`> 1 day`, scanning `history.log` in reverse chronological order identically to the `awk` algorithm)
     - `H`: **History Log Browser** — Last 30 unique dates with `Done / Missed / Skipped` summary counts, drilling down into per-day color-coded task breakdown
 - **Headless CLI Parity:**
-  - `prodhub --routine --status` -> prints `Routine: <pct>% [<done>/<total> done, <left> left]` or `Routine: No tasks` (for Waybar/tmux)
-  - `prodhub --routine --notify` -> dispatches desktop notification with "Open Planner" action if `todo.txt` is non-empty
-  - `prodhub --routine --pomodoro` -> opens Routine Pomodoro view directly
+  - `productivity-hub --routine --status` -> prints `Routine: <pct>% [<done>/<total> done, <left> left]` or `Routine: No tasks` (for Waybar/tmux)
+  - `productivity-hub --routine --notify` -> dispatches desktop notification with "Open Planner" action if `todo.txt` is non-empty
+  - `productivity-hub --routine --pomodoro` -> opens Routine Pomodoro view directly
 
 ### Module 4 — Native Tasks (`todo.txt`) & Checklists (`prod-tasks`)
 - **Self-Contained C++ `todo.txt` Engine (No `tuxedo` Dependency):**
@@ -169,8 +169,8 @@ By default `prodhub` points to `~/.productivity-suite` (or any folder the user p
   - **Task Operations:** Add task (with priority `A–Z` selector), Edit / Prepend / Append text, Set/Remove priority (`A–Z`), Toggle complete (`x YYYY-MM-DD ...` and automatic next-instance creation when `rec:` is present), Delete with confirmation, Archive completed tasks to `done.txt`
   - **Filtering & Grouping:** Filter by status (Pending / Completed / All), Overdue, Due Today, Hidden/Threshold (`t:` future), `+project` chips, `@context` chips, priority `A–Z`, and live full-text search
   - **External File & Inbox Sync:** Watches `todo.txt` and `inbox.txt` (auto-merging sibling `inbox.txt` lines cleanly) for external edits
-  - **Quick Add (`prodhub --tasks --add`):** Compact quick-add dialog / CLI mode matching `prod-tasks --add`
-  - **Full CLI Task Commands (Self-Implemented):** `prodhub tasks list|add|done|pri|depri|del|archive` (`--json` supported) so nothing ever needs `tuxedo` installed
+  - **Quick Add (`productivity-hub --tasks --add`):** Compact quick-add dialog / CLI mode matching `prod-tasks --add`
+  - **Full CLI Task Commands (Self-Implemented):** `productivity-hub tasks list|add|done|pri|depri|del|archive` (`--json` supported) so nothing ever needs `tuxedo` installed
 - **Checklists Manager (`data/Todo/checklists/`):**
   - Start new checklist from template (`checklists/*.txt` -> copies to `active/<base>_YYYYMMDD_HHMM.txt`) + create/edit templates in-app
   - Create new blank checklist (name -> `<safe_name>_YYYYMMDD_HHMM.txt`, add items inline or open in `$EDITOR`, normalizes blank lines and `[ ] ` prefixes)
@@ -183,7 +183,7 @@ By default `prodhub` points to `~/.productivity-suite` (or any folder the user p
   - Toggle `# TUXEDO_WRAPPER_CRON_TODAY` and `# TUXEDO_WRAPPER_CRON_OVERDUE` (`0 */4 * * *`) in crontab with backup
 
 ### Module 5 — Timers, Stopwatch & Pomodoro (`prod-timers`)
-- **Multi-Timer Workspace:** Supports running multiple concurrent timers (Countdown, Stopwatch, Pomodoro) simultaneously in cards, while CLI invocations (`prodhub -t countdown 15m`, etc.) activate the Timers view and immediately start the requested timer.
+- **Multi-Timer Workspace:** Supports running multiple concurrent timers (Countdown, Stopwatch, Pomodoro) simultaneously in cards, while CLI invocations (`productivity-hub -t countdown 15m`, etc.) activate the Timers view and immediately start the requested timer.
 - **Countdown Timer:**
   - Human time parser (`10m`, `1h30m`, `45s`, bare number = minutes -> seconds)
   - Visual progress bar + large `HH:MM:SS` readout, red urgency styling when `<= 10s`
@@ -199,7 +199,7 @@ By default `prodhub` points to `~/.productivity-suite` (or any folder the user p
 - **Status File Parity:**
   - Writes `<label>: HH:MM:SS` or `Stopwatch: HH:MM:SS` to both `/tmp/qtimer.status` and `state/timer.status` every second while active, and cleans up both files on stop/exit
 - **CLI Parity:**
-  - `prodhub --timers countdown <time>`, `prodhub --timers stopwatch`, `prodhub --timers pomodoro [<work> <break>]`, `prodhub --timers preset <name>`
+  - `productivity-hub --timers countdown <time>`, `productivity-hub --timers stopwatch`, `productivity-hub --timers pomodoro [<work> <break>]`, `productivity-hub --timers preset <name>`
 
 ### Module 6 — Quick Reminders Daemon (`prod-reminders`)
 - **Time Parser:**
@@ -207,7 +207,7 @@ By default `prodhub` points to `~/.productivity-suite` (or any folder the user p
   - Suffixed -> `<n>s`, `<n>m`, `<n>h`
   - Clock/natural time -> `14:30`, `5:00pm` (using `QDateTime` / `date -d` parity, rolling forward +24h if time already passed today)
 - **Persistent Background Daemon:**
-  - Spawning a reminder writes `state/reminders/reminder_XXXXXX.job` (4 lines: `start_epoch`, `secs`, `pid`, `msg`) and launches a detached `prodhub --reminder-worker <job_file>` process (via `QProcess::startDetached` / `setsid`) so reminders fire reliably **even if the GUI window is closed**.
+  - Spawning a reminder writes `state/reminders/reminder_XXXXXX.job` (4 lines: `start_epoch`, `secs`, `pid`, `msg`) and launches a detached `productivity-hub --reminder-worker <job_file>` process (via `QProcess::startDetached` / `setsid`) so reminders fire reliably **even if the GUI window is closed**.
   - Worker polls every 5s (using monotonic/wall epoch target), plays completion sound, and sends a critical D-Bus notification (`org.freedesktop.Notifications`) with `snooze=Snooze 10m` and `dismiss=Dismiss` actions.
   - Selecting `Snooze 10m` resets `SECS=600`, updates the `.job` file in-place, and continues waiting; `Dismiss` or close removes the `.job` file.
 - **In-App & CLI Management:**
@@ -217,7 +217,7 @@ By default `prodhub` points to `~/.productivity-suite` (or any folder the user p
   - CLI parity: `--add <time> <msg>`, `--list`, `--kill <id>`, `--notify` (summary notification with "Open Reminders" action)
 
 ### Module 7 — Master Notifications & Cron Dispatcher (`prod-notify`)
-- **Unified Dispatch (`prodhub --notify --run` or in-app button):**
+- **Unified Dispatch (`productivity-hub --notify --run` or in-app button):**
   1. Tasks overdue check
   2. Tasks due today check
   3. Routine incomplete tasks check
@@ -243,20 +243,20 @@ By default `prodhub` points to `~/.productivity-suite` (or any folder the user p
 
 ### Module 9 — Agent CLI & Skill (`omarchy-app` Convention)
 - **Headless Agent Commands (using `QT_QPA_PLATFORM=offscreen` before `QGuiApplication`):**
-  - `prodhub open` (or bare `prodhub`) — opens GUI
-  - `prodhub check [--json]` — validates data directory, prints counts (notes, quick notes, routine today/done/skipped, pending/overdue tasks, active checklists, presets, active reminders, autosync/cron/git status)
-  - `prodhub skill install [--json]` — installs bundled `SKILL.md` for agents
+  - `productivity-hub open` (or bare `productivity-hub`) — opens GUI
+  - `productivity-hub check [--json]` — validates data directory, prints counts (notes, quick notes, routine today/done/skipped, pending/overdue tasks, active checklists, presets, active reminders, autosync/cron/git status)
+  - `productivity-hub skill install [--json]` — installs bundled `SKILL.md` for agents
   - Full legacy CLI compatibility flags: `-n/--notes`, `-q/--quicknote`, `-t/--timers`, `-r/--routine`, `-k/--tasks`, `-m/--reminder`, `-no/--notify`, `-s/--sync`, `-a/--autosync`, `-l/--logs`, `--reminder-worker`, `-h/--help`, `--version`
 - **Compatibility Shim Plan (Opt-in during Install/Migration):**
-  - Document optional replacement/wrapper for `~/.productivity-suite/bin/prod-hub` delegating to `prodhub` so existing `~/.config/hypr/bindings.lua` (`SUPER + ALT + P`, `SUPER + N`, `SUPER + H`, `SUPER + ALT + T`, etc.) and any existing cron jobs work unchanged.
+  - Document optional replacement/wrapper for `~/.productivity-suite/bin/prod-hub` delegating to `productivity-hub` so existing `~/.config/hypr/bindings.lua` (`SUPER + ALT + P`, `SUPER + N`, `SUPER + H`, `SUPER + ALT + T`, etc.) and any existing cron jobs work unchanged.
 
 ---
 
 ## 4. Architecture & File Layout
 
 ```text
-~/Work/prodhub/
-├── prodhub.pro
+~/Work/productivity-hub/
+├── productivity-hub.pro
 ├── PLAN.md
 ├── README.md
 ├── LICENSE
@@ -267,15 +267,15 @@ By default `prodhub` points to `~/.productivity-suite` (or any folder the user p
 │   └── install
 ├── pkgbuild/
 │   ├── PKGBUILD
-│   ├── prodhub.desktop
-│   └── prodhub.svg
+│   ├── productivity-hub.desktop
+│   └── productivity-hub.svg
 ├── debian/
 │   ├── control
 │   ├── rules
 │   ├── changelog
 │   └── build-deb.sh
 ├── rpm/
-│   ├── prodhub.spec
+│   ├── productivity-hub.spec
 │   └── build-rpm.sh
 ├── .github/
 │   └── workflows/
@@ -299,7 +299,7 @@ By default `prodhub` points to `~/.productivity-suite` (or any folder the user p
 │   ├── remindersmodel.h / .cpp         # Time parser, .job lifecycle, detached worker daemon
 │   ├── hubbackend.h / hubbackend.cpp   # Facade exposing modules, logs, master check, autosync
 │   ├── resources.qrc
-│   ├── skill/SKILL.md                  # Bundled agent skill for `prodhub skill install`
+│   ├── skill/SKILL.md                  # Bundled agent skill for `productivity-hub skill install`
 │   ├── i18n/
 │   │   ├── en.json
 │   │   └── da.json                     # Plus additional Omarchy languages in Phase 6
@@ -325,8 +325,8 @@ By default `prodhub` points to `~/.productivity-suite` (or any folder the user p
 │   ├── RemindersView.qml
 │   └── SyncOptionsView.qml
 └── tests/
-    ├── prodhub_tests.pro
-    └── prodhub_tests.cpp
+    ├── productivity_hub_tests.pro
+    └── productivity_hub_tests.cpp
 ```
 
 *(Note: `src/` remains completely flat except `src/i18n/` and `src/skill/` as compiled resources, following `omarchy-app` conventions.)*
@@ -336,10 +336,10 @@ By default `prodhub` points to `~/.productivity-suite` (or any folder the user p
 ## 5. Phased Implementation Plan
 
 ### Phase 0 — Project Scaffold, Theme, Translator & Design System
-- [x] Create `prodhub.pro` (with `INSTALLS` `PREFIX` target), `bin/{build,test,install}` (`qmake6`/`qmake-qt6` auto-detection), `.gitignore`, `LICENSE` (with Omacut/Monologue MIT attribution), `pkgbuild/{PKGBUILD,prodhub.desktop,prodhub.svg}`, `debian/{control,rules,changelog,build-deb.sh}`, `rpm/{prodhub.spec,build-rpm.sh}`, and `.github/workflows/ci.yml` (no `tuxedo`/`fzf`/`glow` dependencies).
+- [x] Create `productivity-hub.pro` (with `INSTALLS` `PREFIX` target), `bin/{build,test,install}` (`qmake6`/`qmake-qt6` auto-detection), `.gitignore`, `LICENSE` (with Omacut/Monologue MIT attribution), `pkgbuild/{PKGBUILD,productivity-hub.desktop,productivity-hub.svg}`, `debian/{control,rules,changelog,build-deb.sh}`, `rpm/{productivity-hub.spec,build-rpm.sh}`, and `.github/workflows/ci.yml` (no `tuxedo`/`fzf`/`glow` dependencies).
 - [x] Port `Theme` (`~/Work/theming/src/theme.{h,cpp}`), `Style.js`, and reusable QML primitives (`AccentButton`, `FlatButton`, `ChoiceButton`, `Chip`, `Field`, `NotesField`, `ConfirmDialog`, `HelpOverlay`, `NotificationBanner`) keeping Qt 6.2/6.4+ QML compatibility.
 - [x] Implement `Translator` (`en.json`, `da.json`), `Settings` (including `dataDir` persistence), `FilePicker` / `PortalFilePicker` (file + `directory: true` folder chooser), `Main.qml` shell with navigation tabs, `?` HelpOverlay, `Q` quit guard, zoom shortcuts (`Ctrl+/- /0`), and RTL `LayoutMirroring`.
-- [x] Add initial `prodhub_tests.cpp` covering `Theme` fallback/colors/hyprctl rounding, `Translator` fallback/plurals, and `Settings` `dataDir` persistence.
+- [x] Add initial `productivity_hub_tests.cpp` covering `Theme` fallback/colors/hyprctl rounding, `Translator` fallback/plurals, and `Settings` `dataDir` persistence.
 - [x] Verify & Commit: `bin/build`, `bin/test`, `git diff --check` pass -> commit Phase 0 on `main`.
 
 ### Phase 1 — Core Paths, Logging, Notifier, Crontab & Async Git Sync
@@ -392,17 +392,17 @@ By default `prodhub` points to `~/.productivity-suite` (or any folder the user p
 
 ### Phase 5 — Master CLI Router, Single-Instance D-Bus, Master Notify & Agent Skill
 - [x] Implement `Cli` (`cli.{h,cpp}`) and `DBusActivation` (`dbusactivation.{h,cpp}`):
-  - `prodhub open`, `prodhub check --json`, `prodhub skill install [--json]`, `--data-dir <path>`
-  - Native task CLI subcommands (`prodhub tasks list|add|done|pri|depri|del|archive [--json]`)
+  - `productivity-hub open`, `productivity-hub check --json`, `productivity-hub skill install [--json]`, `--data-dir <path>`
+  - Native task CLI subcommands (`productivity-hub tasks list|add|done|pri|depri|del|archive [--json]`)
   - Legacy routing flags: `-n/--notes`, `-q/--quicknote`, `-t/--timers`, `-r/--routine` (`--pomodoro`, `--notify`, `--status`), `-k/--tasks` (`-l`, `-a`, `-c`, `-rt`, `-ro`), `-m/--reminder` (`-a`, `-l`, `-k`, `-n`), `-no/--notify` (`--run`, `--startup`, `--toggle-cron`, `--status`), `-s/--sync`, `-a/--autosync`, `-l/--logs`
   - Bundled `src/skill/SKILL.md` for AI agents
-- [x] Add CLI `--json`, native task CLI, and flag-routing tests to `prodhub_tests.cpp`.
+- [x] Add CLI `--json`, native task CLI, and flag-routing tests to `productivity_hub_tests.cpp`.
 - [x] Verify & Commit: `bin/build`, `bin/test`, `git diff --check` pass -> commit Phase 5.
 
 ### Phase 6 — UI Polish, Offscreen QML Harness, i18n, Packaging & Installation
 - [x] Run offscreen QML interaction harness (`QT_QPA_PLATFORM=offscreen`, `QT_FORCE_STDERR_LOGGING=1`) across all tabs and dialogs, verifying zero QML warnings, keyboard navigation, focus restoration, and zoom up to 200% without clipping.
 - [x] Capture README screenshot using offscreen harness with default `#FFD60A` accent and **invented sample data** (never personal data).
-- [x] Add translations in `src/i18n/` (including `da.json` + key Omarchy languages) and `prodhub.desktop` `Name[...]` / `Comment[...]` entries; test live language switch (`omarchy language da`) and RTL layout (`ar`/`he`).
+- [x] Add translations in `src/i18n/` (including `da.json` + key Omarchy languages) and `productivity-hub.desktop` `Name[...]` / `Comment[...]` entries; test live language switch (`omarchy language da`) and RTL layout (`ar`/`he`).
 - [x] Write `README.md` (opening screenshot + shortcut table + CLI table + multi-distro install instructions for Arch/Debian/Ubuntu/Fedora/openSUSE/source + link to `PLAN.md`).
 - [~] Verify multi-distro packaging & CI: `.deb` / `.rpm` / `.github/workflows/ci.yml` configured (full Ubuntu CI & Fedora RPM validation runs on GitHub Actions / target hosts).
-- [ ] Run `bin/build`, `bin/test`, `git diff --check`, commit Phase 6, and run `bin/install` (`makepkg -fsi`); verify `prodhub` appears in the Omarchy app launcher (`Super + Space`) and inspect live window against desktop theme with `omarchy capture screenshot fullscreen save`.
+- [ ] Run `bin/build`, `bin/test`, `git diff --check`, commit Phase 6, and run `bin/install` (`makepkg -fsi`); verify `productivity-hub` appears in the Omarchy app launcher (`Super + Space`) and inspect live window against desktop theme with `omarchy capture screenshot fullscreen save`.

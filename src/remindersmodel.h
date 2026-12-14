@@ -33,7 +33,7 @@ public:
     static bool parseReminderTime(const QString &rawInput, int *secsOut, QString *labelOut,
                                   const QDateTime &now = QDateTime::currentDateTime());
 
-    // Runs inside the detached worker process (`prodhub --reminder-worker <jobFile>`).
+    // Runs inside the detached worker process (`productivity-hub --reminder-worker <jobFile>`).
     static int runWorker(const QString &jobFilePath);
 
 signals:

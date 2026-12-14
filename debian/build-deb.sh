@@ -6,23 +6,23 @@ PKG_VER="0.1.0"
 ARCH=$(dpkg --print-architecture 2>/dev/null || uname -m)
 if [ "$ARCH" = "x86_64" ]; then ARCH="amd64"; fi
 
-TARGET_DIR="$ROOT_DIR/build/debian/prodhub_${PKG_VER}_${ARCH}"
+TARGET_DIR="$ROOT_DIR/build/debian/productivity-hub_${PKG_VER}_${ARCH}"
 rm -rf "$TARGET_DIR"
 mkdir -p "$TARGET_DIR/DEBIAN"
 mkdir -p "$TARGET_DIR/usr/bin"
 mkdir -p "$TARGET_DIR/usr/share/applications"
 mkdir -p "$TARGET_DIR/usr/share/icons/hicolor/scalable/apps"
-mkdir -p "$TARGET_DIR/usr/share/doc/prodhub"
+mkdir -p "$TARGET_DIR/usr/share/doc/productivity-hub"
 
 "$ROOT_DIR/bin/build"
 
-install -m755 "$ROOT_DIR/build/prodhub" "$TARGET_DIR/usr/bin/prodhub"
-install -m644 "$ROOT_DIR/pkgbuild/prodhub.desktop" "$TARGET_DIR/usr/share/applications/prodhub.desktop"
-install -m644 "$ROOT_DIR/pkgbuild/prodhub.svg" "$TARGET_DIR/usr/share/icons/hicolor/scalable/apps/prodhub.svg"
-install -m644 "$ROOT_DIR/LICENSE" "$TARGET_DIR/usr/share/doc/prodhub/copyright"
+install -m755 "$ROOT_DIR/build/productivity-hub" "$TARGET_DIR/usr/bin/productivity-hub"
+install -m644 "$ROOT_DIR/pkgbuild/productivity-hub.desktop" "$TARGET_DIR/usr/share/applications/productivity-hub.desktop"
+install -m644 "$ROOT_DIR/pkgbuild/productivity-hub.svg" "$TARGET_DIR/usr/share/icons/hicolor/scalable/apps/productivity-hub.svg"
+install -m644 "$ROOT_DIR/LICENSE" "$TARGET_DIR/usr/share/doc/productivity-hub/copyright"
 
 cat <<EOF > "$TARGET_DIR/DEBIAN/control"
-Package: prodhub
+Package: productivity-hub
 Version: ${PKG_VER}
 Section: utils
 Priority: optional
@@ -36,5 +36,5 @@ Description: Unified keyboard-driven productivity hub
  Git sync.
 EOF
 
-dpkg-deb --build --root-owner-group "$TARGET_DIR" "$ROOT_DIR/build/prodhub_${PKG_VER}_${ARCH}.deb"
-echo "Generated: $ROOT_DIR/build/prodhub_${PKG_VER}_${ARCH}.deb"
+dpkg-deb --build --root-owner-group "$TARGET_DIR" "$ROOT_DIR/build/productivity-hub_${PKG_VER}_${ARCH}.deb"
+echo "Generated: $ROOT_DIR/build/productivity-hub_${PKG_VER}_${ARCH}.deb"

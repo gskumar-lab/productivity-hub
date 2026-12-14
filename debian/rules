@@ -4,13 +4,13 @@
 
 override_dh_auto_configure:
 	mkdir -p build
-	cd build && qmake6 ../prodhub.pro PREFIX=/usr
+	cd build && qmake6 ../productivity-hub.pro PREFIX=/usr
 
 override_dh_auto_build:
 	$(MAKE) -C build
 
 override_dh_auto_install:
-	install -Dm755 build/prodhub debian/prodhub/usr/bin/prodhub
-	install -Dm644 pkgbuild/prodhub.desktop debian/prodhub/usr/share/applications/prodhub.desktop
-	install -Dm644 pkgbuild/prodhub.svg debian/prodhub/usr/share/icons/hicolor/scalable/apps/prodhub.svg
-	install -Dm644 LICENSE debian/prodhub/usr/share/doc/prodhub/copyright
+	install -Dm755 build/productivity-hub debian/productivity-hub/usr/bin/productivity-hub
+	install -Dm644 pkgbuild/productivity-hub.desktop debian/productivity-hub/usr/share/applications/productivity-hub.desktop
+	install -Dm644 pkgbuild/productivity-hub.svg debian/productivity-hub/usr/share/icons/hicolor/scalable/apps/productivity-hub.svg
+	install -Dm644 LICENSE debian/productivity-hub/usr/share/doc/productivity-hub/copyright

@@ -1,4 +1,4 @@
-// prodhub — Unified Omarchy productivity hub.
+// productivity-hub — Unified Omarchy productivity hub.
 
 #include <QCoreApplication>
 #include <QGuiApplication>
@@ -44,10 +44,10 @@ int main(int argc, char *argv[])
         qputenv("QT_QPA_PLATFORM", "offscreen");
 
     QGuiApplication app(argc, argv);
-    app.setApplicationName(QStringLiteral("prodhub"));
+    app.setApplicationName(QStringLiteral("productivity-hub"));
     app.setApplicationVersion(QStringLiteral("0.1.0"));
-    app.setDesktopFileName(QStringLiteral("prodhub"));
-    app.setWindowIcon(QIcon::fromTheme(QStringLiteral("prodhub")));
+    app.setDesktopFileName(QStringLiteral("productivity-hub"));
+    app.setWindowIcon(QIcon::fromTheme(QStringLiteral("productivity-hub")));
 
     const Cli::ParseResult cliRes = Cli::handleArguments(app.arguments());
     if (cliRes.exitCode >= 0)
@@ -74,7 +74,7 @@ int main(int argc, char *argv[])
     RemindersModel reminders(&paths);
     NotesModel notesModel(&paths, &gitSync);
     HubBackend hub(&paths, &gitSync, &filePicker, &routine, &tasksModel, &reminders);
-    Theme theme(QStringLiteral("prodhub"));
+    Theme theme(QStringLiteral("productivity-hub"));
 
     DBusActivation activation;
     activation.registerService();

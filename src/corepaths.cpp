@@ -36,7 +36,7 @@ void CorePaths::resolveRoot()
     QString root = m_overrideRoot;
     if (root.isEmpty()) {
         const QString envSuite = normalizePath(qEnvironmentVariable("SUITE_ROOT"));
-        const QString envProd = normalizePath(qEnvironmentVariable("PRODHUB_DATA_DIR"));
+        const QString envProd = normalizePath(qEnvironmentVariable("PRODUCTIVITY_HUB_DATA_DIR"));
         if (!envProd.isEmpty()) {
             root = envProd;
             m_usingOverride = true;
@@ -225,7 +225,7 @@ bool CorePaths::setDataRoot(const QString &path, QString *errorOut)
     }
 
     // Verify write permission with a temporary probe before switching.
-    QFile probe(normalized + QStringLiteral("/.prodhub_write_probe"));
+    QFile probe(normalized + QStringLiteral("/.productivity_hub_write_probe"));
     if (!probe.open(QIODevice::WriteOnly)) {
         if (errorOut)
             *errorOut = tr("Data directory is not writable: %1").arg(normalized);

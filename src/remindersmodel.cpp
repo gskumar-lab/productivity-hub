@@ -40,7 +40,7 @@ bool RemindersModel::isPidAlive(qint64 pid)
     QFile comm(QStringLiteral("/proc/%1/comm").arg(pid));
     if (comm.open(QIODevice::ReadOnly)) {
         const QString name = QString::fromUtf8(comm.readAll()).trimmed();
-        if (!name.contains(QStringLiteral("prodhub"))
+        if (!name.contains(QStringLiteral("productivity-hu"))
             && !name.contains(QStringLiteral("bash"))
             && !name.contains(QStringLiteral("sleep"))) {
             return false;

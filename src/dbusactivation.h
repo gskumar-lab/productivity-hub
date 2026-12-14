@@ -3,12 +3,12 @@
 #include <QObject>
 #include <QString>
 
-// Single-instance D-Bus service (org.omarchy.prodhub) allowing Hyprland/WM
+// Single-instance D-Bus service (org.omarchy.productivity_hub) allowing Hyprland/WM
 // keybindings and notification actions to raise and deep-link into the running
 // window instead of spawning duplicate windows.
 class DBusActivation : public QObject {
     Q_OBJECT
-    Q_CLASSINFO("D-Bus Interface", "org.omarchy.prodhub")
+    Q_CLASSINFO("D-Bus Interface", "org.omarchy.productivity_hub")
 
 public:
     explicit DBusActivation(QObject *parent = nullptr);
