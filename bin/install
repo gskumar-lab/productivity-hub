@@ -2,7 +2,7 @@
 set -euo pipefail
 
 PROJECT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-PKG_VER="0.3.0"
+PKG_VER="0.4.0"
 
 distro=""
 distro_like=""

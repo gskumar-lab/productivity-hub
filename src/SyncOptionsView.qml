@@ -299,45 +299,6 @@ Item {
                         }
                     }
 
-                    // Master Reminders & Cron Card
-                    Rectangle {
-                        Layout.fillWidth: true
-                        implicitHeight: cronCol.implicitHeight + Style.padBase() * 2
-                        color: theme.cardBackground
-                        radius: Math.min(8, theme.radius)
-                        border.color: theme.border
-                        border.width: 1
-
-                        ColumnLayout {
-                            id: cronCol
-                            anchors.fill: parent
-                            anchors.margins: Style.padBase()
-                            spacing: Style.padSM()
-
-                            Text {
-                                text: qsTr("Master Notifications & Cron")
-                                color: theme.foreground
-                                font.pixelSize: Style.fs(16)
-                                font.bold: true
-                            }
-
-                            Flow {
-                                Layout.fillWidth: true
-                                spacing: Style.padSM()
-                                AccentButton {
-                                    text: qsTr("Run Master Check")
-                                    onClicked: hub.runMasterCheck(false)
-                                }
-                                ChoiceButton {
-                                    implicitHeight: Style.dp(36)
-                                    text: hub.masterCronEnabled ? qsTr("Master Cron: ON") : qsTr("Master Cron: OFF")
-                                    active: hub.masterCronEnabled
-                                    onClicked: hub.toggleMasterCron()
-                                }
-                            }
-                        }
-                    }
-
                     // Window & Tray Card
                     Rectangle {
                         Layout.fillWidth: true
@@ -455,14 +416,125 @@ Item {
                 }
             }
 
-            // Right Column: Logs & Module Manuals
-            Rectangle {
+            // Right Column: Automation, Dependencies, Logs & Manuals
+            ColumnLayout {
                 Layout.fillWidth: true
                 Layout.fillHeight: true
-                color: theme.cardBackground
-                radius: Math.min(8, theme.radius)
-                border.color: theme.border
-                border.width: 1
+                spacing: Style.padBase()
+
+                // Master Reminders & Cron Card
+                Rectangle {
+                    Layout.fillWidth: true
+                    implicitHeight: cronCol.implicitHeight + Style.padBase() * 2
+                    color: theme.cardBackground
+                    radius: Math.min(8, theme.radius)
+                    border.color: theme.border
+                    border.width: 1
+
+                    ColumnLayout {
+                        id: cronCol
+                        anchors.fill: parent
+                        anchors.margins: Style.padBase()
+                        spacing: Style.padSM()
+
+                        Text {
+                            text: qsTr("Master Notifications & Cron")
+                            color: theme.foreground
+                            font.pixelSize: Style.fs(16)
+                            font.bold: true
+                        }
+
+                        Flow {
+                            Layout.fillWidth: true
+                            spacing: Style.padSM()
+                            AccentButton {
+                                text: qsTr("Run Master Check")
+                                onClicked: hub.runMasterCheck(false)
+                            }
+                            ChoiceButton {
+                                implicitHeight: Style.dp(36)
+                                text: hub.masterCronEnabled ? qsTr("Master Cron: ON") : qsTr("Master Cron: OFF")
+                                active: hub.masterCronEnabled
+                                onClicked: hub.toggleMasterCron()
+                            }
+                        }
+                    }
+                }
+
+                // System Dependencies Card
+                Rectangle {
+                    Layout.fillWidth: true
+                    implicitHeight: depsCol.implicitHeight + Style.padBase() * 2
+                    color: theme.cardBackground
+                    radius: Math.min(8, theme.radius)
+                    border.color: theme.border
+                    border.width: 1
+
+                    ColumnLayout {
+                        id: depsCol
+                        anchors.fill: parent
+                        anchors.margins: Style.padBase()
+                        spacing: Style.padSM()
+
+                        RowLayout {
+                            Layout.fillWidth: true
+                            Text {
+                                text: qsTr("System Dependencies")
+                                color: theme.foreground
+                                font.pixelSize: Style.fs(16)
+                                font.bold: true
+                                Layout.fillWidth: true
+                            }
+                            FlatButton {
+                                text: qsTr("Re-check")
+                                implicitHeight: Style.dp(30)
+                                onClicked: hub.refreshDependencies()
+                            }
+                            AccentButton {
+                                text: qsTr("Install Missing")
+                                implicitHeight: Style.dp(30)
+                                onClicked: hub.installDependencies()
+                            }
+                        }
+
+                        Flow {
+                            Layout.fillWidth: true
+                            spacing: Style.padSM()
+
+                            Repeater {
+                                model: hub.dependencies
+                                delegate: RowLayout {
+                                    spacing: Style.padXS()
+                                    Chip {
+                                        text: modelData.name + ": " + (modelData.available ? qsTr("OK")
+                                            : modelData.required ? qsTr("Missing")
+                                            : qsTr("Opt"))
+                                        badgeColor: modelData.available ? theme.green
+                                                  : modelData.required ? theme.red
+                                                  : theme.yellow
+                                    }
+                                }
+                            }
+                        }
+
+                        Text {
+                            Layout.fillWidth: true
+                            text: qsTr("Run './bin/check-deps --install' or click Install Missing.")
+                            color: theme.muted
+                            font.pixelSize: Style.fs(11)
+                            wrapMode: Text.WordWrap
+                        }
+                    }
+                }
+
+                // Logs & Module Manuals
+                Rectangle {
+                    Layout.fillWidth: true
+                    Layout.fillHeight: true
+                    color: theme.cardBackground
+                    radius: Math.min(8, theme.radius)
+                    border.color: theme.border
+                    border.width: 1
 
                 ColumnLayout {
                     anchors.fill: parent
@@ -538,6 +610,7 @@ Item {
                             }
                         }
                     }
+                }
                 }
             }
         }

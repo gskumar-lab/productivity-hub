@@ -1,3 +1,9 @@
+productivity-hub (0.4.0-1) unstable; urgency=medium
+
+  * Consistent Due buttons, priority coloring & dropdowns, dependency checker/installer, and UI polish.
+
+ -- G S Kumar <gskumar25792@gmail.com>  Tue, 15 Dec 2026 16:15:00 +0530
+
 productivity-hub (0.3.0-1) unstable; urgency=medium
 
   * Add Daily Overview dashboard, resizable Notes SplitView, full-screen reading mode, and editor scrolling.

@@ -9,6 +9,8 @@
 
 #include <QCoreApplication>
 #include <QFile>
+#include <QStandardPaths>
+#include <QVariantMap>
 
 HubBackend::HubBackend(CorePaths *paths, GitSync *gitSync, FilePicker *filePicker,
                        RoutineModel *routine, TasksModel *tasks, RemindersModel *reminders,
@@ -28,6 +30,7 @@ HubBackend::HubBackend(CorePaths *paths, GitSync *gitSync, FilePicker *filePicke
     }
     if (m_gitSync)
         connect(m_gitSync, &GitSync::stateChanged, this, &HubBackend::refreshLogs);
+    refreshDependencies();
 }
 
 bool HubBackend::masterCronEnabled() const
@@ -129,6 +132,113 @@ void HubBackend::refreshLogs()
     m_hubLogText = readTail(m_paths->hubLogFile());
     m_syncLogText = readTail(m_paths->syncLogFile());
     emit logsChanged();
+}
+
+void HubBackend::refreshDependencies()
+{
+    QVariantList list;
+    auto addEntry = [&list](const QString &name, const QString &purpose, bool required,
+                            const QStringList &candidates, const QString &explicitPath = {}) {
+        QString found = explicitPath;
+        if (found.isEmpty()) {
+            for (const QString &c : candidates) {
+                const QString exe = QStandardPaths::findExecutable(c);
+                if (!exe.isEmpty()) {
+                    found = c;
+                    break;
+                }
+            }
+        }
+        QVariantMap m;
+        m.insert(QStringLiteral("name"), name);
+        m.insert(QStringLiteral("purpose"), purpose);
+        m.insert(QStringLiteral("required"), required);
+        m.insert(QStringLiteral("available"), !found.isEmpty());
+        m.insert(QStringLiteral("detail"), found);
+        list << m;
+    };
+
+    addEntry(QStringLiteral("git"), tr("Cloud sync"), true, {QStringLiteral("git")});
+    addEntry(QStringLiteral("notify-send"), tr("Desktop alerts"), false, {QStringLiteral("notify-send")});
+    addEntry(QStringLiteral("crontab"), tr("Scheduled reminders"), false, {QStringLiteral("crontab")});
+    addEntry(QStringLiteral("clipboard"), tr("Quick note copy"), false,
+             {QStringLiteral("wl-copy"), QStringLiteral("xclip"), QStringLiteral("xsel")});
+    addEntry(QStringLiteral("audio"), tr("Timer & reminder sound"), false,
+             {QStringLiteral("paplay"), QStringLiteral("aplay")});
+    addEntry(QStringLiteral("$EDITOR"), tr("External note editing"), false, {},
+             CorePaths::editorExecutable());
+
+    m_dependencies = list;
+    emit dependenciesChanged();
+}
+
+bool HubBackend::installDependencies()
+{
+    QString distro;
+    QString distroLike;
+    QFile osRelease(QStringLiteral("/etc/os-release"));
+    if (osRelease.open(QIODevice::ReadOnly | QIODevice::Text)) {
+        while (!osRelease.atEnd()) {
+            const QString line = QString::fromUtf8(osRelease.readLine()).trimmed();
+            if (line.startsWith(QStringLiteral("ID=")))
+                distro = line.mid(3).remove(QLatin1Char('"')).toLower();
+            else if (line.startsWith(QStringLiteral("ID_LIKE=")))
+                distroLike = line.mid(8).remove(QLatin1Char('"')).toLower();
+        }
+    }
+
+    QString installCmd;
+    if ((distro.contains(QStringLiteral("arch")) || distroLike.contains(QStringLiteral("arch"))
+         || QFile::exists(QStringLiteral("/etc/arch-release")))
+        && !QStandardPaths::findExecutable(QStringLiteral("pacman")).isEmpty()) {
+        installCmd = QStringLiteral(
+            "sudo pacman -S --needed base-devel qt6-base qt6-declarative qt6-svg git libnotify cronie");
+    } else if ((distro == QStringLiteral("debian") || distro == QStringLiteral("ubuntu")
+                || distro == QStringLiteral("linuxmint") || distro == QStringLiteral("pop")
+                || distro == QStringLiteral("elementary") || distro == QStringLiteral("zorin")
+                || distro == QStringLiteral("kali") || distro == QStringLiteral("neon")
+                || distroLike.contains(QStringLiteral("debian"))
+                || distroLike.contains(QStringLiteral("ubuntu"))
+                || QFile::exists(QStringLiteral("/etc/debian_version")))
+               && !QStandardPaths::findExecutable(QStringLiteral("apt-get")).isEmpty()) {
+        installCmd = QStringLiteral(
+            "sudo apt-get update && sudo apt-get install -y --no-install-recommends "
+            "g++ make qmake6 qt6-base-dev qt6-declarative-dev "
+            "qml6-module-qtquick qml6-module-qtquick-window "
+            "qml6-module-qtquick-controls qml6-module-qtquick-layouts "
+            "qml6-module-qtquick-templates qml6-module-qtqml-models "
+            "qml6-module-qtqml-workerscript libxkbcommon-dev "
+            "git libnotify-bin cron");
+    } else if ((distro == QStringLiteral("fedora") || distro == QStringLiteral("rhel")
+                || distro == QStringLiteral("centos") || distro == QStringLiteral("rocky")
+                || distro == QStringLiteral("almalinux")
+                || distroLike.contains(QStringLiteral("fedora"))
+                || distroLike.contains(QStringLiteral("rhel"))
+                || QFile::exists(QStringLiteral("/etc/fedora-release"))
+                || QFile::exists(QStringLiteral("/etc/redhat-release")))
+               && !QStandardPaths::findExecutable(QStringLiteral("dnf")).isEmpty()) {
+        installCmd = QStringLiteral(
+            "sudo dnf install -y gcc-c++ make rpm-build qt6-qtbase-devel qt6-qtdeclarative-devel git libnotify cronie");
+    } else if ((distro.contains(QStringLiteral("suse")) || distroLike.contains(QStringLiteral("suse"))
+                || QFile::exists(QStringLiteral("/etc/SuSE-release")))
+               && !QStandardPaths::findExecutable(QStringLiteral("zypper")).isEmpty()) {
+        installCmd = QStringLiteral(
+            "sudo zypper install -y gcc-c++ make rpm-build qt6-base-devel qt6-declarative-devel git libnotify-tools cron");
+    } else {
+        emit errorOccurred(tr("Unsupported distribution for automatic install. Run ./bin/check-deps for details."));
+        return false;
+    }
+
+    const QString script = installCmd
+        + QStringLiteral("; echo ''; echo 'Finished. Press Enter to close...'; read _");
+    QString err;
+    if (!CorePaths::launchInTerminal(QStringLiteral("Install Dependencies"),
+                                     {QStringLiteral("sh"), QStringLiteral("-c"), script}, &err)) {
+        emit errorOccurred(err);
+        return false;
+    }
+    emit notice(tr("Launched dependency installer in terminal. Click Re-check once finished."));
+    return true;
 }
 
 QString HubBackend::manualText(const QString &topic) const

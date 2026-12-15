@@ -269,7 +269,7 @@ Item {
 
             // Presets Manager
             Rectangle {
-                Layout.preferredWidth: Math.max(Style.dp(300), parent.width * 0.34)
+                Layout.preferredWidth: Math.min(Style.dp(320), root.width * 0.36)
                 Layout.fillHeight: true
                 color: theme.cardBackground
                 radius: Math.min(8, theme.radius)
@@ -368,7 +368,7 @@ Item {
                                     text: "×"
                                     danger: true
                                     Accessible.name: qsTr("Delete preset")
-                                    implicitWidth: Style.dp(30)
+                                    implicitWidth: Style.dp(28)
                                     implicitHeight: Style.dp(28)
                                     onClicked: {
                                         root.pendingDeletePreset = modelData.name;

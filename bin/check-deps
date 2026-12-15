@@ -1,0 +1,104 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+INSTALL=0
+for arg in "$@"; do
+    case "$arg" in
+        --install|-i) INSTALL=1 ;;
+        -h|--help)
+            echo "Usage: $0 [--install]"
+            echo "Checks build and runtime dependencies for Productivity Hub."
+            echo "  --install, -i   Install missing dependencies using the system package manager"
+            exit 0
+            ;;
+        *)
+            echo "Unknown option: $arg" >&2
+            exit 2
+            ;;
+    esac
+done
+
+missing_required=0
+
+check_cmd() {
+    local label="$1"
+    local req="$2"
+    shift 2
+    for c in "$@"; do
+        if command -v "$c" >/dev/null 2>&1 || [ -x "$c" ]; then
+            printf "  [OK]       %-22s (%s)\n" "$label" "$c"
+            return 0
+        fi
+    done
+    if [ "$req" = "required" ]; then
+        printf "  [MISSING]  %-22s\n" "$label"
+        missing_required=$((missing_required + 1))
+    else
+        printf "  [OPTIONAL] %-22s (not found)\n" "$label"
+    fi
+    return 1
+}
+
+echo "Checking Productivity Hub dependencies..."
+echo ""
+echo "Build dependencies:"
+check_cmd "C++ compiler" required g++ c++ || true
+check_cmd "make" required make || true
+check_cmd "qmake6" required qmake6 qmake-qt6 /usr/lib/qt6/bin/qmake /usr/lib64/qt6/bin/qmake || true
+
+echo ""
+echo "Runtime dependencies:"
+check_cmd "git (sync)" required git || true
+check_cmd "notify-send (alerts)" optional notify-send || true
+check_cmd "crontab (schedules)" optional crontab || true
+check_cmd "clipboard (wl/xclip)" optional wl-copy xclip xsel || true
+check_cmd "audio (paplay/aplay)" optional paplay aplay || true
+echo ""
+
+distro=""
+distro_like=""
+if [ -f /etc/os-release ]; then
+    . /etc/os-release
+    distro="${ID:-}"
+    distro_like="${ID_LIKE:-}"
+fi
+
+install_deps() {
+    if [[ "$distro" == *"arch"* || "$distro_like" == *"arch"* || -f /etc/arch-release ]] && command -v pacman >/dev/null 2>&1; then
+        echo "==> Installing Arch/Omarchy dependencies via pacman..."
+        sudo pacman -S --needed --noconfirm base-devel qt6-base qt6-declarative qt6-svg git libnotify cronie
+    elif [[ "$distro" =~ ^(debian|ubuntu|linuxmint|pop|elementary|zorin|kali|neon)$ || "$distro_like" =~ (debian|ubuntu) || -f /etc/debian_version ]] && command -v apt-get >/dev/null 2>&1; then
+        echo "==> Installing Debian/Ubuntu dependencies via apt-get..."
+        sudo apt-get update
+        sudo apt-get install -y --no-install-recommends \
+            g++ make qmake6 qt6-base-dev qt6-declarative-dev \
+            qml6-module-qtquick qml6-module-qtquick-window \
+            qml6-module-qtquick-controls qml6-module-qtquick-layouts \
+            qml6-module-qtquick-templates qml6-module-qtqml-models \
+            qml6-module-qtqml-workerscript libxkbcommon-dev \
+            git libnotify-bin cron
+    elif [[ "$distro" =~ ^(fedora|rhel|centos|rocky|almalinux)$ || "$distro_like" =~ (fedora|rhel) || -f /etc/fedora-release || -f /etc/redhat-release ]] && command -v dnf >/dev/null 2>&1; then
+        echo "==> Installing Fedora/RHEL dependencies via dnf..."
+        sudo dnf install -y gcc-c++ make rpm-build qt6-qtbase-devel qt6-qtdeclarative-devel git libnotify cronie
+    elif [[ "$distro" == *"suse"* || "$distro_like" == *"suse"* || -f /etc/SuSE-release ]] && command -v zypper >/dev/null 2>&1; then
+        echo "==> Installing openSUSE dependencies via zypper..."
+        sudo zypper --non-interactive install gcc-c++ make rpm-build qt6-base-devel qt6-declarative-devel git libnotify-tools cron
+    else
+        echo "Unsupported distribution for automatic install. Please install Qt 6 (Core, Widgets, Quick, Controls2, DBus) and git manually." >&2
+        exit 1
+    fi
+}
+
+if [ "$INSTALL" -eq 1 ]; then
+    install_deps
+    echo "Done. Re-run '$0' to verify."
+    exit 0
+fi
+
+if [ "$missing_required" -gt 0 ]; then
+    echo "$missing_required required dependency/dependencies missing."
+    echo "Run '$0 --install' to install build and runtime dependencies."
+    exit 1
+fi
+
+echo "All required dependencies are installed."

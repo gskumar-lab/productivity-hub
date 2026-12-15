@@ -10,6 +10,15 @@ Item {
     signal dismissOverview()
     signal openQuickNote()
 
+    function priorityColor(prio) {
+        if (prio === "A") return theme.red;
+        if (prio === "B") return theme.yellow;
+        if (prio === "C") return theme.accent;
+        if (prio === "D") return theme.green;
+        if (prio !== "") return theme.muted;
+        return "transparent";
+    }
+
     ColumnLayout {
         anchors.fill: parent
         spacing: Style.padBase()
@@ -421,7 +430,7 @@ Item {
 
                                             ChoiceButton {
                                                 text: modelData.done ? "✔" : " "
-                                                Accessible.name: modelData.done ? qsTr("Mark incomplete: %1").arg(modelData.text) : qsTr("Mark complete: %1").arg(modelData.text)
+                                                Accessible.name: modelData.done ? qsTr("Mark incomplete: %1").arg(modelData.raw) : qsTr("Mark complete: %1").arg(modelData.raw)
                                                 active: modelData.done
                                                 implicitWidth: Style.dp(30)
                                                 implicitHeight: Style.dp(26)
@@ -430,15 +439,24 @@ Item {
                                             Chip {
                                                 visible: modelData.priority !== ""
                                                 text: "(" + modelData.priority + ")"
-                                                active: modelData.priority === "A"
+                                                badgeColor: root.priorityColor(modelData.priority)
                                             }
                                             Text {
                                                 Layout.fillWidth: true
-                                                text: modelData.text
-                                                color: modelData.done ? theme.muted : theme.foreground
+                                                text: modelData.raw
+                                                color: modelData.done ? theme.muted
+                                                     : modelData.overdue ? theme.red
+                                                     : theme.foreground
                                                 font.strikeout: modelData.done
                                                 font.pixelSize: Style.fs(13)
                                                 elide: Text.ElideRight
+                                            }
+                                            Chip {
+                                                visible: modelData.due !== ""
+                                                text: modelData.due
+                                                badgeColor: modelData.overdue ? theme.red
+                                                          : modelData.dueToday ? theme.yellow
+                                                          : "transparent"
                                             }
                                         }
                                     }

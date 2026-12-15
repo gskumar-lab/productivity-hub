@@ -352,6 +352,43 @@ ApplicationWindow {
                         }
                     }
 
+                    MouseArea {
+                        id: depsPillArea
+                        implicitWidth: depsPill.implicitWidth
+                        implicitHeight: depsPill.implicitHeight
+                        cursorShape: Qt.PointingHandCursor
+                        activeFocusOnTab: true
+                        onClicked: {
+                            hub.refreshDependencies();
+                            mainWindow.switchTab(5);
+                        }
+                        Keys.onReturnPressed: clicked(null)
+                        Keys.onSpacePressed: clicked(null)
+
+                        Chip {
+                            id: depsPill
+                            readonly property var depSummary: {
+                                var reqMiss = 0;
+                                var optMiss = 0;
+                                var deps = hub ? hub.dependencies : [];
+                                for (var i = 0; i < deps.length; ++i) {
+                                    if (!deps[i].available) {
+                                        if (deps[i].required) reqMiss++;
+                                        else optMiss++;
+                                    }
+                                }
+                                return { req: reqMiss, opt: optMiss };
+                            }
+                            text: depSummary.req > 0 ? qsTr("Deps: %1 missing").arg(depSummary.req)
+                                : depSummary.opt > 0 ? qsTr("Deps: %1 opt").arg(depSummary.opt)
+                                : qsTr("Deps: OK")
+                            badgeColor: depSummary.req > 0 ? theme.red
+                                      : depSummary.opt > 0 ? theme.yellow
+                                      : theme.green
+                            focused: depsPillArea.activeFocus
+                        }
+                    }
+
                     FlatButton {
                         text: "?"
                         Accessible.name: qsTr("Keyboard shortcuts")

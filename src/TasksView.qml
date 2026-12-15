@@ -10,9 +10,19 @@ Item {
     property string subMode: "tasks" // "tasks" or "checklists"
     property int pendingLineNumber: -1
     property string pendingDeleteRaw: ""
+    property string quickDueDate: ""
 
     readonly property bool modalOpen: editTaskDialog.visible || confirmDeleteTaskDlg.visible
                                       || checklistsView.modalOpen
+
+    function priorityColor(prio) {
+        if (prio === "A") return theme.red;
+        if (prio === "B") return theme.yellow;
+        if (prio === "C") return theme.accent;
+        if (prio === "D") return theme.green;
+        if (prio !== "") return theme.muted;
+        return "transparent";
+    }
 
     function openQuickAdd() {
         subMode = "tasks";
@@ -50,23 +60,21 @@ Item {
                     onClicked: root.subMode = "checklists"
                 }
 
-                Chip { text: qsTr("Today: %1").arg(tasksModel.todayCount); active: tasksModel.todayCount > 0 }
-                Chip { text: qsTr("Overdue: %1").arg(tasksModel.overdueCount); active: false }
-
-                FlatButton {
-                    text: tasksModel.todayCronEnabled ? qsTr("Cron Today: ON") : qsTr("Cron Today: OFF")
+                ChoiceButton {
+                    text: tasksModel.todayCronEnabled ? qsTr("Daily Due Alert: ON") : qsTr("Daily Due Alert: OFF")
                     active: tasksModel.todayCronEnabled
                     onClicked: tasksModel.toggleTasksCron("today")
                 }
 
-                FlatButton {
-                    text: tasksModel.overdueCronEnabled ? qsTr("Cron Overdue: ON") : qsTr("Cron Overdue: OFF")
+                ChoiceButton {
+                    text: tasksModel.overdueCronEnabled ? qsTr("Overdue Alert: ON") : qsTr("Overdue Alert: OFF")
                     active: tasksModel.overdueCronEnabled
                     onClicked: tasksModel.toggleTasksCron("overdue")
                 }
 
                 FlatButton {
                     text: qsTr("Notify Due")
+                    implicitHeight: Style.dp(34)
                     onClicked: {
                         tasksModel.notifyReminders("overdue", false);
                         tasksModel.notifyReminders("today", false);
@@ -115,35 +123,49 @@ Item {
                     }
                     Field {
                         id: quickTaskField
-                        width: Math.max(Style.dp(220), addRow.width - Style.dp(82 + 168 + 290))
+                        width: Math.max(Style.dp(240), addRow.width - Style.dp(82 + addDueContainer.width + 290))
                         placeholderText: qsTr("Add task (+project @context due:tomorrow rec:1w)...")
                         onAccepted: addTaskBtn.clicked()
                     }
-                    Field {
-                        id: quickDueField
-                        width: Style.dp(168)
-                        rightPadding: duePickerBtn.width + Style.dp(6)
-                        placeholderText: qsTr("Due (today, +3d)")
-                        onAccepted: addTaskBtn.clicked()
+                    Item {
+                        id: addDueContainer
+                        implicitWidth: root.quickDueDate !== "" ? addDueChip.implicitWidth : addDueBtn.implicitWidth
+                        implicitHeight: Style.dp(38)
+
+                        Chip {
+                            id: addDueChip
+                            visible: root.quickDueDate !== ""
+                            anchors.verticalCenter: parent.verticalCenter
+                            text: root.quickDueDate
+                            focused: addDueChipMouse.activeFocus
+                            badgeColor: theme.accent
+
+                            MouseArea {
+                                id: addDueChipMouse
+                                anchors.fill: parent
+                                cursorShape: Qt.PointingHandCursor
+                                activeFocusOnTab: true
+                                onClicked: duePicker.openWithText(root.quickDueDate)
+                                Keys.onReturnPressed: duePicker.openWithText(root.quickDueDate)
+                                Keys.onSpacePressed: duePicker.openWithText(root.quickDueDate)
+                            }
+                        }
 
                         FlatButton {
-                            id: duePickerBtn
-                            anchors.right: parent.right
-                            anchors.rightMargin: Style.dp(4)
-                            anchors.verticalCenter: parent.verticalCenter
-                            text: "▾"
+                            id: addDueBtn
+                            visible: root.quickDueDate === ""
+                            text: qsTr("Due")
                             Accessible.name: qsTr("Pick due date")
-                            implicitWidth: Style.dp(28)
-                            implicitHeight: Style.dp(28)
-                            onClicked: duePicker.openWithText(quickDueField.text)
+                            implicitHeight: Style.dp(38)
+                            onClicked: duePicker.openWithText("")
+                        }
 
-                            DatePickerPopup {
-                                id: duePicker
-                                y: duePickerBtn.height + Style.dp(6)
-                                x: duePickerBtn.width - width
-                                onDatePicked: function(iso) {
-                                    quickDueField.text = iso;
-                                }
+                        DatePickerPopup {
+                            id: duePicker
+                            y: parent.height + Style.dp(4)
+                            x: parent.width - width
+                            onDatePicked: function(iso) {
+                                root.quickDueDate = iso;
                             }
                         }
                     }
@@ -151,10 +173,10 @@ Item {
                         id: addTaskBtn
                         text: qsTr("Add Task")
                         onClicked: {
-                            if (tasksModel.addTask(quickTaskField.text, quickPrioCombo.currentValue, quickDueField.text)) {
+                            if (tasksModel.addTask(quickTaskField.text, quickPrioCombo.currentValue, root.quickDueDate)) {
                                 quickTaskField.text = "";
                                 quickPrioCombo.currentIndex = 0;
-                                quickDueField.text = "";
+                                root.quickDueDate = "";
                             }
                         }
                     }
@@ -287,7 +309,7 @@ Item {
 
                             ChoiceButton {
                                 text: modelData.done ? "✔" : " "
-                                Accessible.name: modelData.done ? qsTr("Mark incomplete: %1").arg(modelData.text) : qsTr("Mark complete: %1").arg(modelData.text)
+                                Accessible.name: modelData.done ? qsTr("Mark incomplete: %1").arg(modelData.raw) : qsTr("Mark complete: %1").arg(modelData.raw)
                                 active: modelData.done
                                 implicitWidth: Style.dp(34)
                                 implicitHeight: Style.dp(28)
@@ -297,7 +319,7 @@ Item {
                             Chip {
                                 visible: modelData.priority !== ""
                                 text: "(" + modelData.priority + ")"
-                                active: modelData.priority === "A"
+                                badgeColor: root.priorityColor(modelData.priority)
                             }
 
                             Text {
@@ -311,27 +333,90 @@ Item {
                                 elide: Text.ElideRight
                             }
 
-                            Chip {
-                                visible: modelData.due !== ""
-                                text: modelData.due
-                                active: modelData.dueToday
+                            Item {
+                                visible: !modelData.done || modelData.due !== ""
+                                implicitWidth: modelData.due !== "" ? dueChip.implicitWidth : inlineDueBtn.implicitWidth
+                                implicitHeight: Style.dp(28)
+
+                                Chip {
+                                    id: dueChip
+                                    visible: modelData.due !== ""
+                                    anchors.verticalCenter: parent.verticalCenter
+                                    text: modelData.due
+                                    focused: dueChipMouse.activeFocus
+                                    badgeColor: modelData.overdue ? theme.red
+                                              : modelData.dueToday ? theme.yellow
+                                              : "transparent"
+
+                                    MouseArea {
+                                        id: dueChipMouse
+                                        anchors.fill: parent
+                                        enabled: !modelData.done
+                                        cursorShape: enabled ? Qt.PointingHandCursor : Qt.ArrowCursor
+                                        activeFocusOnTab: enabled
+                                        onClicked: inlineDuePicker.openWithText(modelData.due)
+                                        Keys.onReturnPressed: inlineDuePicker.openWithText(modelData.due)
+                                        Keys.onSpacePressed: inlineDuePicker.openWithText(modelData.due)
+                                    }
+                                }
+
+                                FlatButton {
+                                    id: inlineDueBtn
+                                    visible: !modelData.done && modelData.due === ""
+                                    text: qsTr("Due")
+                                    implicitHeight: Style.dp(28)
+                                    onClicked: inlineDuePicker.openWithText("")
+                                }
+
+                                DatePickerPopup {
+                                    id: inlineDuePicker
+                                    y: parent.height + Style.dp(4)
+                                    x: parent.width - width
+                                    onDatePicked: function(iso) {
+                                        if (modelData.due === "") {
+                                            if (iso !== "")
+                                                tasksModel.appendTask(modelData.n, "due:" + iso);
+                                        } else {
+                                            var updated = iso === ""
+                                                ? modelData.raw.replace(/\s*\bdue:\S+/g, "").trim()
+                                                : modelData.raw.replace(/\bdue:\S+/g, "due:" + iso);
+                                            tasksModel.replaceTask(modelData.n, updated);
+                                        }
+                                    }
+                                }
                             }
 
-                            FlatButton {
+                            ThemedComboBox {
                                 visible: !modelData.done
-                                text: qsTr("Prio")
-                                implicitHeight: Style.dp(26)
-                                onClicked: {
-                                    var next = modelData.priority === "" ? "A"
-                                             : modelData.priority === "A" ? "B"
-                                             : modelData.priority === "B" ? "C" : "";
-                                    tasksModel.setPriority(modelData.n, next);
+                                Layout.preferredWidth: Style.dp(76)
+                                implicitHeight: Style.dp(28)
+                                accentWhenSelected: true
+                                font.pixelSize: Style.fs(12)
+                                textRole: "label"
+                                valueRole: "value"
+                                model: [
+                                    { value: "", label: qsTr("Prio") },
+                                    { value: "A", label: "(A)" },
+                                    { value: "B", label: "(B)" },
+                                    { value: "C", label: "(C)" },
+                                    { value: "D", label: "(D)" },
+                                    { value: "E", label: "(E)" },
+                                    { value: "F", label: "(F)" }
+                                ]
+                                currentIndex: {
+                                    var p = modelData.priority || "";
+                                    for (var i = 0; i < model.length; ++i) {
+                                        if (model[i].value === p)
+                                            return i;
+                                    }
+                                    return 0;
                                 }
+                                onActivated: tasksModel.setPriority(modelData.n, currentValue)
                             }
 
                             FlatButton {
                                 text: qsTr("Edit")
-                                implicitHeight: Style.dp(26)
+                                implicitHeight: Style.dp(28)
                                 onClicked: {
                                     root.pendingLineNumber = modelData.n;
                                     editTaskField.text = modelData.raw;
@@ -344,7 +429,7 @@ Item {
                                 danger: true
                                 Accessible.name: qsTr("Delete task")
                                 implicitWidth: Style.dp(28)
-                                implicitHeight: Style.dp(26)
+                                implicitHeight: Style.dp(28)
                                 onClicked: {
                                     root.pendingLineNumber = modelData.n;
                                     root.pendingDeleteRaw = modelData.raw;

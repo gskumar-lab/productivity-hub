@@ -11,6 +11,7 @@
 ```sh
 git clone https://github.com/gskumar-lab/productivity-hub.git
 cd productivity-hub
+./bin/check-deps --install   # optional: check/install Qt 6 & runtime dependencies
 ./bin/build
 ./bin/install
 ```
@@ -31,7 +32,7 @@ productivity-hub
 
 ### 0. Daily Overview / Dashboard (`0`, Optional on Startup)
 - **At-a-Glance Summary:** See today's routine progress, pending/overdue tasks, active timers, upcoming reminders, and recent quick notes in one place.
-- **Quick Actions:** Check off routine items or tasks, start a Pomodoro/timer, or capture a quick note directly from the dashboard.
+- **Quick Actions & Status:** Check off routine items or tasks, start a Pomodoro/timer, capture a quick note, or check system dependencies from the top-right status button.
 - **Always Show Option:** Toggle **Always show** in the bottom-right corner (or in **Settings**) to open the Overview automatically whenever you launch the app.
 
 ### 1. Notes (`1`)
@@ -46,7 +47,7 @@ productivity-hub
 - **Routine Pomodoro:** Press `P` (or click **Pomodoro**) to pick any remaining routine task and start a focused work/break timer for it.
 
 ### 3. Tasks & Checklists (`3`)
-- **Tasks (`todo.txt`):** Add tasks with a **Priority** dropdown (`(A)`–`(F)`), a **Due Date** calendar picker (or type `today`, `tomorrow`, `+3d`), `+projects`, `@contexts`, and `rec:1w` recurrence.
+- **Tasks (`todo.txt`):** Add tasks with a **Priority** dropdown (`(A)`–`(F)` with priority coloring), a **Due** button & calendar picker (editable right from the task row), `+projects`, `@contexts`, and `rec:1w` recurrence.
 - **Filter & Archive:** Filter by Pending, Due Today, Overdue, or Completed, click project/context chips to narrow down, and archive finished tasks to keep your list clean.
 - **Checklists:** Create reusable checklist templates (like packing or release checklists), check items off, and export any unchecked items directly to your Tasks list.
 
@@ -59,9 +60,10 @@ productivity-hub
 - **Runs in the Background:** Reminders keep running even if you close the window, and pop up a desktop alert with **Snooze 10m** and **Dismiss** buttons.
 
 ### 6. Settings (`6`)
-- **Data Folder:** Choose where your notes, tasks, and routines are stored.
+- **Data Folder & Appearance:** Choose where your notes, tasks, and routines are stored, adjust UI text zoom, and toggle **Always show Overview on startup**.
 - **Git Cloud Sync:** Connect a Git repository to back up and sync your data across devices. You can enable **Sync on startup & close** (close-sync runs in the background so the app exits instantly) and optionally set a periodic sync interval (**1 min – 2 hours**).
 - **System Tray:** Enable **Minimize to Tray on Close** to hide the window to your system tray instead of quitting when you close it.
+- **Dependency Check & Installer:** Inspect required/optional tools (`git`, `notify-send`, `crontab`, clipboard/audio utilities) right from **Settings** (or the top bar) and install missing packages across Arch/Omarchy, Debian/Ubuntu, Fedora/RHEL, and openSUSE.
 - **Built-in Guide & Logs:** Browse the in-app manual or inspect sync/activity logs.
 
 ---

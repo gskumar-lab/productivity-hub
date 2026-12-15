@@ -2,6 +2,7 @@
 
 #include <QObject>
 #include <QString>
+#include <QVariantList>
 
 class CorePaths;
 class FilePicker;
@@ -18,6 +19,7 @@ class HubBackend : public QObject {
     Q_PROPERTY(bool masterCronEnabled READ masterCronEnabled NOTIFY cronChanged)
     Q_PROPERTY(QString hubLogText READ hubLogText NOTIFY logsChanged)
     Q_PROPERTY(QString syncLogText READ syncLogText NOTIFY logsChanged)
+    Q_PROPERTY(QVariantList dependencies READ dependencies NOTIFY dependenciesChanged)
 
 public:
     HubBackend(CorePaths *paths, GitSync *gitSync, FilePicker *filePicker,
@@ -27,17 +29,21 @@ public:
     bool masterCronEnabled() const;
     QString hubLogText() const { return m_hubLogText; }
     QString syncLogText() const { return m_syncLogText; }
+    QVariantList dependencies() const { return m_dependencies; }
 
     Q_INVOKABLE void browseDataFolder();
     Q_INVOKABLE bool applyDataFolder(const QString &path);
     Q_INVOKABLE bool toggleMasterCron();
     Q_INVOKABLE void runMasterCheck(bool interactiveActions = false);
     Q_INVOKABLE void refreshLogs();
+    Q_INVOKABLE void refreshDependencies();
+    Q_INVOKABLE bool installDependencies();
     Q_INVOKABLE QString manualText(const QString &topic) const;
 
 signals:
     void cronChanged();
     void logsChanged();
+    void dependenciesChanged();
     void notice(const QString &message);
     void errorOccurred(const QString &message);
 
@@ -53,4 +59,5 @@ private:
 
     QString m_hubLogText;
     QString m_syncLogText;
+    QVariantList m_dependencies;
 };
