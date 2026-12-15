@@ -1,0 +1,798 @@
+import QtQuick
+import QtQuick.Controls
+import QtQuick.Layouts
+import "Style.js" as Style
+
+Item {
+    id: root
+
+    signal openTab(int tabIndex)
+    signal dismissOverview()
+    signal openQuickNote()
+
+    ColumnLayout {
+        anchors.fill: parent
+        spacing: Style.padBase()
+
+        // Header Card
+        Rectangle {
+            Layout.fillWidth: true
+            implicitHeight: headerFlow.implicitHeight + Style.padMD() * 2
+            color: theme.cardBackground
+            radius: Math.min(8, theme.radius)
+            border.color: theme.border
+            border.width: 1
+
+            Flow {
+                id: headerFlow
+                anchors.fill: parent
+                anchors.margins: Style.padMD()
+                spacing: Style.padSM()
+
+                ColumnLayout {
+                    width: Math.max(Style.dp(240), headerFlow.width - Style.dp(280))
+                    spacing: 2
+
+                    Text {
+                        text: qsTr("Daily Overview")
+                        color: theme.foreground
+                        font.pixelSize: Style.fs(20)
+                        font.bold: true
+                    }
+                    Text {
+                        text: qsTr("%1  •  %2").arg(routine.todayLabel).arg(gitSync.statusText)
+                        color: gitSync.conflict ? theme.red : theme.muted
+                        font.pixelSize: Style.fs(12)
+                        elide: Text.ElideRight
+                        Layout.fillWidth: true
+                    }
+                }
+
+                AccentButton {
+                    text: qsTr("+ Quick Note")
+                    onClicked: root.openQuickNote()
+                }
+
+                FlatButton {
+                    visible: gitSync.hasRemote
+                    enabled: !gitSync.syncing
+                    text: gitSync.syncing ? qsTr("Syncing...") : qsTr("Sync Now")
+                    onClicked: gitSync.sync(true)
+                }
+            }
+        }
+
+        // Scrollable Dashboard Body
+        ScrollView {
+            id: dashScroll
+            Layout.fillWidth: true
+            Layout.fillHeight: true
+            clip: true
+
+            ColumnLayout {
+                width: dashScroll.availableWidth
+                spacing: Style.padBase()
+
+                // KPI Summary Strip
+                Flow {
+                    Layout.fillWidth: true
+                    spacing: Style.padSM()
+
+                    // 1. Routine KPI
+                    Rectangle {
+                        width: Math.max(Style.dp(136), (dashScroll.availableWidth - Style.padSM() * 4) / 5)
+                        implicitHeight: kpiRoutineCol.implicitHeight + Style.padMD() * 2
+                        color: theme.cardBackground
+                        radius: Math.min(8, theme.radius)
+                        border.color: kpiRoutineMouse.containsMouse ? theme.accent : theme.border
+                        border.width: 1
+
+                        MouseArea {
+                            id: kpiRoutineMouse
+                            anchors.fill: parent
+                            hoverEnabled: true
+                            cursorShape: Qt.PointingHandCursor
+                            onClicked: root.openTab(1)
+                        }
+
+                        ColumnLayout {
+                            id: kpiRoutineCol
+                            anchors.fill: parent
+                            anchors.margins: Style.padMD()
+                            spacing: Style.padXS()
+                            Text { text: qsTr("Routine"); color: theme.muted; font.pixelSize: Style.fs(11); font.bold: true }
+                            Text {
+                                text: routine.totalCount > 0 ? (routine.progressPercent + "%") : "—"
+                                color: theme.green
+                                font.pixelSize: Style.fs(20)
+                                font.bold: true
+                            }
+                            Text {
+                                text: qsTr("%1 of %2 done").arg(routine.doneCount).arg(routine.totalCount)
+                                color: theme.muted
+                                font.pixelSize: Style.fs(11)
+                            }
+                        }
+                    }
+
+                    // 2. Tasks KPI
+                    Rectangle {
+                        width: Math.max(Style.dp(136), (dashScroll.availableWidth - Style.padSM() * 4) / 5)
+                        implicitHeight: kpiTasksCol.implicitHeight + Style.padMD() * 2
+                        color: theme.cardBackground
+                        radius: Math.min(8, theme.radius)
+                        border.color: kpiTasksMouse.containsMouse ? theme.accent : theme.border
+                        border.width: 1
+
+                        MouseArea {
+                            id: kpiTasksMouse
+                            anchors.fill: parent
+                            hoverEnabled: true
+                            cursorShape: Qt.PointingHandCursor
+                            onClicked: root.openTab(2)
+                        }
+
+                        ColumnLayout {
+                            id: kpiTasksCol
+                            anchors.fill: parent
+                            anchors.margins: Style.padMD()
+                            spacing: Style.padXS()
+                            Text { text: qsTr("Tasks"); color: theme.muted; font.pixelSize: Style.fs(11); font.bold: true }
+                            Text {
+                                text: tasksModel.pendingCount
+                                color: tasksModel.overdueCount > 0 ? theme.red : theme.accent
+                                font.pixelSize: Style.fs(20)
+                                font.bold: true
+                            }
+                            Text {
+                                text: qsTr("%1 today · %2 overdue").arg(tasksModel.todayCount).arg(tasksModel.overdueCount)
+                                color: tasksModel.overdueCount > 0 ? theme.red : theme.muted
+                                font.pixelSize: Style.fs(11)
+                            }
+                        }
+                    }
+
+                    // 3. Timers KPI
+                    Rectangle {
+                        width: Math.max(Style.dp(136), (dashScroll.availableWidth - Style.padSM() * 4) / 5)
+                        implicitHeight: kpiTimersCol.implicitHeight + Style.padMD() * 2
+                        color: theme.cardBackground
+                        radius: Math.min(8, theme.radius)
+                        border.color: kpiTimersMouse.containsMouse ? theme.accent : theme.border
+                        border.width: 1
+
+                        MouseArea {
+                            id: kpiTimersMouse
+                            anchors.fill: parent
+                            hoverEnabled: true
+                            cursorShape: Qt.PointingHandCursor
+                            onClicked: root.openTab(3)
+                        }
+
+                        ColumnLayout {
+                            id: kpiTimersCol
+                            anchors.fill: parent
+                            anchors.margins: Style.padMD()
+                            spacing: Style.padXS()
+                            Text { text: qsTr("Timers"); color: theme.muted; font.pixelSize: Style.fs(11); font.bold: true }
+                            Text {
+                                text: timers.activeTimers.length
+                                color: timers.hasRunning ? theme.yellow : theme.foreground
+                                font.pixelSize: Style.fs(20)
+                                font.bold: true
+                            }
+                            Text {
+                                text: timers.activeTimers.length > 0
+                                      ? timers.activeTimers[0].timeText
+                                      : qsTr("No active timers")
+                                color: theme.muted
+                                font.pixelSize: Style.fs(11)
+                            }
+                        }
+                    }
+
+                    // 4. Reminders KPI
+                    Rectangle {
+                        width: Math.max(Style.dp(136), (dashScroll.availableWidth - Style.padSM() * 4) / 5)
+                        implicitHeight: kpiRemCol.implicitHeight + Style.padMD() * 2
+                        color: theme.cardBackground
+                        radius: Math.min(8, theme.radius)
+                        border.color: kpiRemMouse.containsMouse ? theme.accent : theme.border
+                        border.width: 1
+
+                        MouseArea {
+                            id: kpiRemMouse
+                            anchors.fill: parent
+                            hoverEnabled: true
+                            cursorShape: Qt.PointingHandCursor
+                            onClicked: root.openTab(4)
+                        }
+
+                        ColumnLayout {
+                            id: kpiRemCol
+                            anchors.fill: parent
+                            anchors.margins: Style.padMD()
+                            spacing: Style.padXS()
+                            Text { text: qsTr("Reminders"); color: theme.muted; font.pixelSize: Style.fs(11); font.bold: true }
+                            Text {
+                                text: reminders.activeReminders.length
+                                color: reminders.activeReminders.length > 0 ? theme.accent : theme.foreground
+                                font.pixelSize: Style.fs(20)
+                                font.bold: true
+                            }
+                            Text {
+                                text: reminders.activeReminders.length > 0
+                                      ? qsTr("Next in %1").arg(reminders.activeReminders[0].remainingText)
+                                      : qsTr("None scheduled")
+                                color: theme.muted
+                                font.pixelSize: Style.fs(11)
+                                elide: Text.ElideRight
+                                Layout.fillWidth: true
+                            }
+                        }
+                    }
+
+                    // 5. Notes KPI
+                    Rectangle {
+                        width: Math.max(Style.dp(136), (dashScroll.availableWidth - Style.padSM() * 4) / 5)
+                        implicitHeight: kpiNotesCol.implicitHeight + Style.padMD() * 2
+                        color: theme.cardBackground
+                        radius: Math.min(8, theme.radius)
+                        border.color: kpiNotesMouse.containsMouse ? theme.accent : theme.border
+                        border.width: 1
+
+                        MouseArea {
+                            id: kpiNotesMouse
+                            anchors.fill: parent
+                            hoverEnabled: true
+                            cursorShape: Qt.PointingHandCursor
+                            onClicked: root.openTab(0)
+                        }
+
+                        ColumnLayout {
+                            id: kpiNotesCol
+                            anchors.fill: parent
+                            anchors.margins: Style.padMD()
+                            spacing: Style.padXS()
+                            Text { text: qsTr("Notes"); color: theme.muted; font.pixelSize: Style.fs(11); font.bold: true }
+                            Text {
+                                text: notesModel.notes.length
+                                color: theme.foreground
+                                font.pixelSize: Style.fs(20)
+                                font.bold: true
+                            }
+                            Text {
+                                text: qsTr("%1 quick notes").arg(notesModel.quickNotes.length)
+                                color: theme.muted
+                                font.pixelSize: Style.fs(11)
+                            }
+                        }
+                    }
+                }
+
+                // 2-Column Main Dashboard Grid
+                GridLayout {
+                    Layout.fillWidth: true
+                    columns: dashScroll.availableWidth >= Style.dp(740) ? 2 : 1
+                    columnSpacing: Style.padBase()
+                    rowSpacing: Style.padBase()
+
+                    // Left Column: Routine + Tasks
+                    ColumnLayout {
+                        Layout.fillWidth: true
+                        Layout.alignment: Qt.AlignTop
+                        spacing: Style.padBase()
+
+                        // Today's Routine Card
+                        Rectangle {
+                            Layout.fillWidth: true
+                            implicitHeight: routineCardCol.implicitHeight + Style.padBase() * 2
+                            color: theme.cardBackground
+                            radius: Math.min(8, theme.radius)
+                            border.color: theme.border
+                            border.width: 1
+
+                            ColumnLayout {
+                                id: routineCardCol
+                                anchors.fill: parent
+                                anchors.margins: Style.padBase()
+                                spacing: Style.padSM()
+
+                                RowLayout {
+                                    Layout.fillWidth: true
+                                    Text {
+                                        text: qsTr("Today's Routine (%1 left)").arg(routine.todoCount)
+                                        color: theme.foreground
+                                        font.pixelSize: Style.fs(15)
+                                        font.bold: true
+                                        Layout.fillWidth: true
+                                    }
+                                    FlatButton {
+                                        text: qsTr("Open Routine →")
+                                        implicitHeight: Style.dp(28)
+                                        onClicked: root.openTab(1)
+                                    }
+                                }
+
+                                Repeater {
+                                    model: routine.todoTasks.slice(0, 5)
+                                    delegate: Rectangle {
+                                        Layout.fillWidth: true
+                                        implicitHeight: rRow.implicitHeight + Style.padXS() * 2
+                                        radius: Math.min(4, theme.radius)
+                                        color: theme.darkerBackground
+                                        border.color: theme.border
+                                        border.width: 1
+
+                                        RowLayout {
+                                            id: rRow
+                                            anchors.fill: parent
+                                            anchors.leftMargin: Style.padSM()
+                                            anchors.rightMargin: Style.padXS()
+                                            anchors.topMargin: Style.padXS()
+                                            anchors.bottomMargin: Style.padXS()
+                                            spacing: Style.padXS()
+
+                                            Text {
+                                                Layout.fillWidth: true
+                                                text: modelData
+                                                color: theme.foreground
+                                                font.pixelSize: Style.fs(13)
+                                                elide: Text.ElideRight
+                                            }
+                                            FlatButton {
+                                                text: qsTr("Done")
+                                                implicitHeight: Style.dp(26)
+                                                onClicked: routine.completeTask(index)
+                                            }
+                                            FlatButton {
+                                                text: qsTr("Skip")
+                                                implicitHeight: Style.dp(26)
+                                                onClicked: routine.skipTask(index)
+                                            }
+                                        }
+                                    }
+                                }
+
+                                Text {
+                                    visible: routine.todoCount === 0
+                                    text: routine.totalCount === 0
+                                          ? qsTr("No routine tasks scheduled for today.")
+                                          : qsTr("All routine tasks for today are complete!")
+                                    color: theme.muted
+                                    font.pixelSize: Style.fs(13)
+                                    wrapMode: Text.WordWrap
+                                    Layout.fillWidth: true
+                                }
+                            }
+                        }
+
+                        // Priority & Due Tasks Card
+                        Rectangle {
+                            Layout.fillWidth: true
+                            implicitHeight: tasksCardCol.implicitHeight + Style.padBase() * 2
+                            color: theme.cardBackground
+                            radius: Math.min(8, theme.radius)
+                            border.color: theme.border
+                            border.width: 1
+
+                            ColumnLayout {
+                                id: tasksCardCol
+                                anchors.fill: parent
+                                anchors.margins: Style.padBase()
+                                spacing: Style.padSM()
+
+                                RowLayout {
+                                    Layout.fillWidth: true
+                                    Text {
+                                        text: qsTr("Tasks (%1 pending)").arg(tasksModel.pendingCount)
+                                        color: theme.foreground
+                                        font.pixelSize: Style.fs(15)
+                                        font.bold: true
+                                        Layout.fillWidth: true
+                                    }
+                                    FlatButton {
+                                        text: qsTr("Open Tasks →")
+                                        implicitHeight: Style.dp(28)
+                                        onClicked: root.openTab(2)
+                                    }
+                                }
+
+                                Repeater {
+                                    model: tasksModel.tasks.slice(0, 5)
+                                    delegate: Rectangle {
+                                        Layout.fillWidth: true
+                                        implicitHeight: tRow.implicitHeight + Style.padXS() * 2
+                                        radius: Math.min(4, theme.radius)
+                                        color: theme.darkerBackground
+                                        border.color: modelData.overdue ? theme.red
+                                                    : modelData.dueToday ? theme.yellow
+                                                    : theme.border
+                                        border.width: 1
+
+                                        RowLayout {
+                                            id: tRow
+                                            anchors.fill: parent
+                                            anchors.leftMargin: Style.padSM()
+                                            anchors.rightMargin: Style.padSM()
+                                            anchors.topMargin: Style.padXS()
+                                            anchors.bottomMargin: Style.padXS()
+                                            spacing: Style.padSM()
+
+                                            ChoiceButton {
+                                                text: modelData.done ? "✔" : " "
+                                                Accessible.name: modelData.done ? qsTr("Mark incomplete: %1").arg(modelData.text) : qsTr("Mark complete: %1").arg(modelData.text)
+                                                active: modelData.done
+                                                implicitWidth: Style.dp(30)
+                                                implicitHeight: Style.dp(26)
+                                                onClicked: tasksModel.toggleDone(modelData.n)
+                                            }
+                                            Chip {
+                                                visible: modelData.priority !== ""
+                                                text: "(" + modelData.priority + ")"
+                                                active: modelData.priority === "A"
+                                            }
+                                            Text {
+                                                Layout.fillWidth: true
+                                                text: modelData.text
+                                                color: modelData.done ? theme.muted : theme.foreground
+                                                font.strikeout: modelData.done
+                                                font.pixelSize: Style.fs(13)
+                                                elide: Text.ElideRight
+                                            }
+                                        }
+                                    }
+                                }
+
+                                Text {
+                                    visible: tasksModel.tasks.length === 0
+                                    text: qsTr("No matching tasks.")
+                                    color: theme.muted
+                                    font.pixelSize: Style.fs(13)
+                                }
+                            }
+                        }
+                    }
+
+                    // Right Column: Timers + Reminders + Quick Notes
+                    ColumnLayout {
+                        Layout.fillWidth: true
+                        Layout.alignment: Qt.AlignTop
+                        spacing: Style.padBase()
+
+                        // Timers & Quick Start Card
+                        Rectangle {
+                            Layout.fillWidth: true
+                            implicitHeight: timersCardCol.implicitHeight + Style.padBase() * 2
+                            color: theme.cardBackground
+                            radius: Math.min(8, theme.radius)
+                            border.color: theme.border
+                            border.width: 1
+
+                            ColumnLayout {
+                                id: timersCardCol
+                                anchors.fill: parent
+                                anchors.margins: Style.padBase()
+                                spacing: Style.padSM()
+
+                                RowLayout {
+                                    Layout.fillWidth: true
+                                    Text {
+                                        text: qsTr("Timers & Focus")
+                                        color: theme.foreground
+                                        font.pixelSize: Style.fs(15)
+                                        font.bold: true
+                                        Layout.fillWidth: true
+                                    }
+                                    FlatButton {
+                                        text: qsTr("Open Timers →")
+                                        implicitHeight: Style.dp(28)
+                                        onClicked: root.openTab(3)
+                                    }
+                                }
+
+                                Flow {
+                                    Layout.fillWidth: true
+                                    spacing: Style.padXS()
+                                    AccentButton {
+                                        text: qsTr("Pomodoro 25/5")
+                                        implicitHeight: Style.dp(30)
+                                        onClicked: timers.startPomodoro("25m", "5m")
+                                    }
+                                    FlatButton {
+                                        text: qsTr("10m Timer")
+                                        implicitHeight: Style.dp(30)
+                                        onClicked: timers.startCountdown("10m", qsTr("Quick 10m"))
+                                    }
+                                    FlatButton {
+                                        text: qsTr("Stopwatch")
+                                        implicitHeight: Style.dp(30)
+                                        onClicked: timers.startStopwatch()
+                                    }
+                                }
+
+                                Repeater {
+                                    model: timers.activeTimers.slice(0, 3)
+                                    delegate: Rectangle {
+                                        Layout.fillWidth: true
+                                        implicitHeight: tmRow.implicitHeight + Style.padXS() * 2
+                                        radius: Math.min(4, theme.radius)
+                                        color: theme.darkerBackground
+                                        border.color: modelData.urgent ? theme.red : theme.border
+                                        border.width: 1
+
+                                        RowLayout {
+                                            id: tmRow
+                                            anchors.fill: parent
+                                            anchors.leftMargin: Style.padSM()
+                                            anchors.rightMargin: Style.padSM()
+                                            anchors.topMargin: Style.padXS()
+                                            anchors.bottomMargin: Style.padXS()
+                                            spacing: Style.padSM()
+
+                                            Text {
+                                                Layout.fillWidth: true
+                                                text: modelData.label
+                                                color: theme.foreground
+                                                font.pixelSize: Style.fs(13)
+                                                elide: Text.ElideRight
+                                            }
+                                            Text {
+                                                text: modelData.timeText
+                                                color: modelData.urgent ? theme.red : theme.accent
+                                                font.pixelSize: Style.fs(14)
+                                                font.bold: true
+                                            }
+                                            FlatButton {
+                                                text: modelData.paused ? qsTr("Resume") : qsTr("Pause")
+                                                implicitHeight: Style.dp(26)
+                                                onClicked: timers.togglePause(modelData.id)
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+
+                        // Active Reminders Card
+                        Rectangle {
+                            Layout.fillWidth: true
+                            implicitHeight: remCardCol.implicitHeight + Style.padBase() * 2
+                            color: theme.cardBackground
+                            radius: Math.min(8, theme.radius)
+                            border.color: theme.border
+                            border.width: 1
+
+                            ColumnLayout {
+                                id: remCardCol
+                                anchors.fill: parent
+                                anchors.margins: Style.padBase()
+                                spacing: Style.padSM()
+
+                                RowLayout {
+                                    Layout.fillWidth: true
+                                    Text {
+                                        text: qsTr("Reminders (%1)").arg(reminders.activeReminders.length)
+                                        color: theme.foreground
+                                        font.pixelSize: Style.fs(15)
+                                        font.bold: true
+                                        Layout.fillWidth: true
+                                    }
+                                    FlatButton {
+                                        text: qsTr("Open Reminders →")
+                                        implicitHeight: Style.dp(28)
+                                        onClicked: root.openTab(4)
+                                    }
+                                }
+
+                                Repeater {
+                                    model: reminders.activeReminders.slice(0, 3)
+                                    delegate: Rectangle {
+                                        Layout.fillWidth: true
+                                        implicitHeight: rmRow.implicitHeight + Style.padXS() * 2
+                                        radius: Math.min(4, theme.radius)
+                                        color: theme.darkerBackground
+                                        border.color: theme.border
+                                        border.width: 1
+
+                                        RowLayout {
+                                            id: rmRow
+                                            anchors.fill: parent
+                                            anchors.leftMargin: Style.padSM()
+                                            anchors.rightMargin: Style.padSM()
+                                            anchors.topMargin: Style.padXS()
+                                            anchors.bottomMargin: Style.padXS()
+                                            spacing: Style.padSM()
+
+                                            Text {
+                                                text: modelData.remainingText
+                                                color: theme.accent
+                                                font.pixelSize: Style.fs(12)
+                                                font.bold: true
+                                            }
+                                            Text {
+                                                Layout.fillWidth: true
+                                                text: modelData.message
+                                                color: theme.foreground
+                                                font.pixelSize: Style.fs(13)
+                                                elide: Text.ElideRight
+                                            }
+                                        }
+                                    }
+                                }
+
+                                Text {
+                                    visible: reminders.activeReminders.length === 0
+                                    text: qsTr("No active reminders running.")
+                                    color: theme.muted
+                                    font.pixelSize: Style.fs(13)
+                                }
+                            }
+                        }
+
+                        // Recent Quick Notes Card
+                        Rectangle {
+                            Layout.fillWidth: true
+                            implicitHeight: qnCardCol.implicitHeight + Style.padBase() * 2
+                            color: theme.cardBackground
+                            radius: Math.min(8, theme.radius)
+                            border.color: theme.border
+                            border.width: 1
+
+                            ColumnLayout {
+                                id: qnCardCol
+                                anchors.fill: parent
+                                anchors.margins: Style.padBase()
+                                spacing: Style.padSM()
+
+                                RowLayout {
+                                    Layout.fillWidth: true
+                                    Text {
+                                        text: qsTr("Recent Quick Notes")
+                                        color: theme.foreground
+                                        font.pixelSize: Style.fs(15)
+                                        font.bold: true
+                                        Layout.fillWidth: true
+                                    }
+                                    FlatButton {
+                                        text: qsTr("Open Notes →")
+                                        implicitHeight: Style.dp(28)
+                                        onClicked: root.openTab(0)
+                                    }
+                                }
+
+                                Repeater {
+                                    model: notesModel.quickNotes.slice(0, 3)
+                                    delegate: Rectangle {
+                                        Layout.fillWidth: true
+                                        implicitHeight: qnItemRow.implicitHeight + Style.padXS() * 2
+                                        radius: Math.min(4, theme.radius)
+                                        color: theme.darkerBackground
+                                        border.color: theme.border
+                                        border.width: 1
+
+                                        RowLayout {
+                                            id: qnItemRow
+                                            anchors.fill: parent
+                                            anchors.leftMargin: Style.padSM()
+                                            anchors.rightMargin: Style.padSM()
+                                            anchors.topMargin: Style.padXS()
+                                            anchors.bottomMargin: Style.padXS()
+                                            spacing: Style.padSM()
+
+                                            Text {
+                                                visible: modelData.timestamp !== ""
+                                                text: modelData.timestamp
+                                                color: theme.muted
+                                                font.pixelSize: Style.fs(11)
+                                            }
+                                            Text {
+                                                Layout.fillWidth: true
+                                                text: modelData.text
+                                                color: theme.foreground
+                                                font.pixelSize: Style.fs(13)
+                                                elide: Text.ElideRight
+                                            }
+                                        }
+                                    }
+                                }
+
+                                Text {
+                                    visible: notesModel.quickNotes.length === 0
+                                    text: qsTr("No quick notes captured yet.")
+                                    color: theme.muted
+                                    font.pixelSize: Style.fs(13)
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        // Bottom Bar with "Always show" checkbox in the right bottom corner
+        Rectangle {
+            Layout.fillWidth: true
+            implicitHeight: footerRow.implicitHeight + Style.padSM() * 2
+            color: theme.cardBackground
+            border.color: theme.border
+            border.width: 1
+            radius: Math.min(8, theme.radius)
+
+            RowLayout {
+                id: footerRow
+                anchors.fill: parent
+                anchors.leftMargin: Style.padMD()
+                anchors.rightMargin: Style.padMD()
+                anchors.topMargin: Style.padSM()
+                anchors.bottomMargin: Style.padSM()
+                spacing: Style.padMD()
+
+                Text {
+                    Layout.fillWidth: true
+                    text: qsTr("Press '1–6' to jump to a tab, or '0' anytime to reopen Overview.")
+                    color: theme.muted
+                    font.pixelSize: Style.fs(12)
+                    elide: Text.ElideRight
+                }
+
+                // "Always show" checkbox in the bottom-right corner
+                RowLayout {
+                    spacing: Style.padXS()
+
+                    Rectangle {
+                        width: Style.dp(20)
+                        height: Style.dp(20)
+                        radius: Math.min(4, theme.radius)
+                        color: settings && settings.showOverviewOnStartup ? theme.accent : "transparent"
+                        border.width: alwaysShowFocus.activeFocus ? 2 : 1
+                        border.color: alwaysShowFocus.activeFocus ? theme.foreground
+                                    : (settings && settings.showOverviewOnStartup ? theme.accent : theme.border)
+
+                        Text {
+                            anchors.centerIn: parent
+                            visible: settings && settings.showOverviewOnStartup
+                            text: "✔"
+                            color: theme.accentForeground
+                            font.pixelSize: Style.fs(12)
+                            font.bold: true
+                        }
+
+                        MouseArea {
+                            id: alwaysShowFocus
+                            anchors.fill: parent
+                            cursorShape: Qt.PointingHandCursor
+                            activeFocusOnTab: true
+                            onClicked: {
+                                if (settings)
+                                    settings.showOverviewOnStartup = !settings.showOverviewOnStartup;
+                            }
+                            Keys.onSpacePressed: clicked(null)
+                            Keys.onReturnPressed: clicked(null)
+                        }
+                    }
+
+                    Text {
+                        text: qsTr("Always show")
+                        color: theme.foreground
+                        font.pixelSize: Style.fs(13)
+
+                        MouseArea {
+                            anchors.fill: parent
+                            cursorShape: Qt.PointingHandCursor
+                            onClicked: {
+                                if (settings)
+                                    settings.showOverviewOnStartup = !settings.showOverviewOnStartup;
+                            }
+                        }
+                    }
+                }
+
+                AccentButton {
+                    text: qsTr("Open Workspace →")
+                    onClicked: root.dismissOverview()
+                }
+            }
+        }
+    }
+}

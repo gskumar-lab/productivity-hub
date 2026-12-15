@@ -22,6 +22,22 @@ ApplicationWindow {
 
     property bool helpVisible: false
     property int currentTab: settings ? settings.activeTab : 0
+    property bool overviewOpen: settings ? settings.showOverviewOnStartup : false
+    property int preFullscreenVisibility: Window.Windowed
+
+    Connections {
+        target: notesView
+        function onReadingFullscreenChanged() {
+            if (notesView.readingFullscreen) {
+                if (mainWindow.visibility !== Window.FullScreen) {
+                    mainWindow.preFullscreenVisibility = mainWindow.visibility;
+                    mainWindow.showFullScreen();
+                }
+            } else if (mainWindow.visibility === Window.FullScreen) {
+                mainWindow.visibility = mainWindow.preFullscreenVisibility;
+            }
+        }
+    }
 
     onClosing: function(close) {
         if (settings && settings.minimizeToTray && trayAvailable) {
@@ -42,6 +58,7 @@ ApplicationWindow {
     readonly property bool shortcutBlocked: textInputFocused || modalDialogOpen
 
     function switchTab(index) {
+        overviewOpen = false;
         currentTab = index;
         if (settings)
             settings.activeTab = index;
@@ -183,6 +200,13 @@ ApplicationWindow {
     }
 
     Shortcut {
+        sequence: "0"
+        context: Qt.ApplicationShortcut
+        enabled: !mainWindow.shortcutBlocked
+        onActivated: mainWindow.overviewOpen = !mainWindow.overviewOpen
+    }
+
+    Shortcut {
         sequence: "1"
         context: Qt.ApplicationShortcut
         enabled: !mainWindow.shortcutBlocked
@@ -272,6 +296,7 @@ ApplicationWindow {
 
             // Top workspace bar (content-aware height so zoom + long translations never clip)
             Rectangle {
+                visible: !notesView.readingFullscreen
                 Layout.fillWidth: true
                 implicitHeight: topBarRow.implicitHeight + Style.padSM() * 2
                 color: theme.darkBackground
@@ -299,6 +324,14 @@ ApplicationWindow {
                         Layout.fillWidth: true
                         spacing: Style.padXS()
 
+                        ChoiceButton {
+                            leftPadding: Style.dp(12)
+                            rightPadding: Style.dp(12)
+                            text: qsTr("0 Overview")
+                            active: mainWindow.overviewOpen
+                            onClicked: mainWindow.overviewOpen = true
+                        }
+
                         Repeater {
                             model: [
                                 qsTr("1 Notes"),
@@ -313,7 +346,7 @@ ApplicationWindow {
                                 leftPadding: Style.dp(12)
                                 rightPadding: Style.dp(12)
                                 text: modelData
-                                active: mainWindow.currentTab === index
+                                active: !mainWindow.overviewOpen && mainWindow.currentTab === index
                                 onClicked: mainWindow.switchTab(index)
                             }
                         }
@@ -334,7 +367,18 @@ ApplicationWindow {
                 Layout.fillHeight: true
                 color: theme.darkerBackground
 
+                OverviewView {
+                    id: overviewView
+                    visible: mainWindow.overviewOpen
+                    anchors.fill: parent
+                    anchors.margins: Style.padLG()
+                    onOpenTab: function(tabIndex) { mainWindow.switchTab(tabIndex); }
+                    onDismissOverview: mainWindow.overviewOpen = false
+                    onOpenQuickNote: quickNotePopup.openCapture()
+                }
+
                 StackLayout {
+                    visible: !mainWindow.overviewOpen
                     anchors.fill: parent
                     anchors.margins: Style.padLG()
                     currentIndex: mainWindow.currentTab
@@ -342,43 +386,45 @@ ApplicationWindow {
                     // 0: Notes
                     NotesView {
                         id: notesView
-                        activeTab: mainWindow.currentTab === 0
+                        activeTab: !mainWindow.overviewOpen && mainWindow.currentTab === 0
                     }
 
                     // 1: Routine
                     RoutineView {
                         id: routineView
-                        activeTab: mainWindow.currentTab === 1
+                        activeTab: !mainWindow.overviewOpen && mainWindow.currentTab === 1
                     }
 
                     // 2: Tasks & Checklists
                     TasksView {
                         id: tasksView
-                        activeTab: mainWindow.currentTab === 2
+                        activeTab: !mainWindow.overviewOpen && mainWindow.currentTab === 2
                     }
 
                     // 3: Timers
                     TimersView {
                         id: timersView
-                        activeTab: mainWindow.currentTab === 3
+                        activeTab: !mainWindow.overviewOpen && mainWindow.currentTab === 3
                     }
 
                     // 4: Reminders
                     RemindersView {
                         id: remindersView
-                        activeTab: mainWindow.currentTab === 4
+                        activeTab: !mainWindow.overviewOpen && mainWindow.currentTab === 4
                     }
 
                     // 5: Sync & Settings
                     SyncOptionsView {
                         id: syncOptionsView
-                        activeTab: mainWindow.currentTab === 5
+                        activeTab: !mainWindow.overviewOpen && mainWindow.currentTab === 5
+                        onOpenOverviewRequested: mainWindow.overviewOpen = true
                     }
                 }
             }
 
             // Bottom status bar
             Rectangle {
+                visible: !notesView.readingFullscreen
                 Layout.fillWidth: true
                 height: Style.dp(40)
                 color: theme.darkBackground
@@ -392,7 +438,7 @@ ApplicationWindow {
                     spacing: Style.padBase()
 
                     Text {
-                        text: qsTr("Press '?' for shortcuts, '1–6' to switch tabs, 'Q' to quit")
+                        text: qsTr("Press '?' for shortcuts, '0–6' to switch tabs, 'Q' to quit")
                         color: theme.muted
                         font.pixelSize: Style.fs(12)
                         elide: Text.ElideRight

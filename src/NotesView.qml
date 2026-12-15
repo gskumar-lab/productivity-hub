@@ -9,6 +9,8 @@ Item {
     property bool activeTab: false
     property string subMode: "vault" // vault, search, tags, quick
     property string viewStyle: "split" // preview, edit, split
+    property bool readingFullscreen: false
+    property string preFullscreenViewStyle: "split"
     property bool noteDirty: false
     property string pendingDeleteNote: ""
     property string pendingEditQuickRaw: ""
@@ -50,6 +52,9 @@ Item {
                     pos += lines[i].length + 1;
                 editorArea.cursorPosition = Math.min(pos, editorArea.text.length);
             });
+        } else {
+            editorFlick.contentY = 0;
+            previewFlick.contentY = 0;
         }
     }
 
@@ -76,11 +81,48 @@ Item {
         }
     }
 
+    function setReadingFullscreen(enable) {
+        if (enable) {
+            if (notesModel.currentNotePath === "")
+                return;
+            if (!readingFullscreen) {
+                preFullscreenViewStyle = viewStyle;
+                viewStyle = "preview";
+                subMode = "vault";
+                readingFullscreen = true;
+            }
+        } else if (readingFullscreen) {
+            readingFullscreen = false;
+            viewStyle = preFullscreenViewStyle;
+        }
+    }
+
+    onActiveTabChanged: {
+        if (!activeTab && readingFullscreen)
+            setReadingFullscreen(false);
+    }
+
+    Shortcut {
+        sequence: "F11"
+        context: Qt.ApplicationShortcut
+        enabled: root.activeTab && !mainWindow.modalDialogOpen && notesModel.currentNotePath !== ""
+        onActivated: root.setReadingFullscreen(!root.readingFullscreen)
+    }
+
+    Shortcut {
+        sequence: "Escape"
+        context: Qt.ApplicationShortcut
+        enabled: root.activeTab && root.readingFullscreen && !mainWindow.modalDialogOpen
+        onActivated: root.setReadingFullscreen(false)
+    }
+
     Connections {
         target: notesModel
         function onCurrentNoteChanged() {
             if (!root.noteDirty)
                 editorArea.text = notesModel.currentNoteContent;
+            if (notesModel.currentNotePath === "" && root.readingFullscreen)
+                root.setReadingFullscreen(false);
         }
     }
 
@@ -97,6 +139,7 @@ Item {
 
         // Top Mode Bar
         Rectangle {
+            visible: !root.readingFullscreen
             Layout.fillWidth: true
             implicitHeight: topRow.implicitHeight + Style.padMD() * 2
             color: theme.cardBackground
@@ -142,17 +185,34 @@ Item {
             }
         }
 
-        // 1. Vault View
-        RowLayout {
+        // 1. Vault View (resizable sidebar + editor/preview)
+        SplitView {
+            id: vaultSplit
             visible: root.subMode === "vault"
             Layout.fillWidth: true
             Layout.fillHeight: true
-            spacing: Style.padBase()
+            orientation: Qt.Horizontal
+
+            handle: Rectangle {
+                implicitWidth: Style.dp(6)
+                color: SplitHandle.pressed ? Qt.rgba(theme.accent.r, theme.accent.g, theme.accent.b, 0.35)
+                     : SplitHandle.hovered ? Qt.rgba(theme.accent.r, theme.accent.g, theme.accent.b, 0.15)
+                     : "transparent"
+                Rectangle {
+                    anchors.centerIn: parent
+                    width: 2
+                    height: Style.dp(36)
+                    radius: 1
+                    color: SplitHandle.hovered || SplitHandle.pressed ? theme.accent : theme.border
+                }
+            }
 
             // Left: Folder Filter + Notes List
             Rectangle {
-                Layout.preferredWidth: Math.max(Style.dp(280), parent.width * 0.30)
-                Layout.fillHeight: true
+                visible: !root.readingFullscreen
+                SplitView.preferredWidth: Math.min(Style.dp(300), root.width * 0.30)
+                SplitView.minimumWidth: Style.dp(200)
+                SplitView.maximumWidth: root.width * 0.50
                 color: theme.cardBackground
                 radius: Math.min(8, theme.radius)
                 border.color: theme.border
@@ -248,8 +308,7 @@ Item {
 
             // Right: Editor & Markdown Preview
             Rectangle {
-                Layout.fillWidth: true
-                Layout.fillHeight: true
+                SplitView.fillWidth: true
                 color: theme.cardBackground
                 radius: Math.min(8, theme.radius)
                 border.color: theme.border
@@ -279,6 +338,13 @@ Item {
                         ChoiceButton { text: qsTr("Preview"); active: root.viewStyle === "preview"; onClicked: root.viewStyle = "preview" }
                         ChoiceButton { text: qsTr("Split"); active: root.viewStyle === "split"; onClicked: root.viewStyle = "split" }
                         ChoiceButton { text: qsTr("Edit"); active: root.viewStyle === "edit"; onClicked: root.viewStyle = "edit" }
+
+                        ChoiceButton {
+                            visible: notesModel.currentNotePath !== ""
+                            text: root.readingFullscreen ? qsTr("Exit Full Screen") : qsTr("Full Screen")
+                            active: root.readingFullscreen
+                            onClicked: root.setReadingFullscreen(!root.readingFullscreen)
+                        }
 
                         AccentButton {
                             visible: notesModel.currentNotePath !== ""
@@ -316,16 +382,32 @@ Item {
                         font.pixelSize: Style.fs(11)
                     }
 
-                    RowLayout {
+                    SplitView {
+                        id: noteSplitView
                         visible: notesModel.currentNotePath !== ""
                         Layout.fillWidth: true
                         Layout.fillHeight: true
-                        spacing: Style.padMD()
+                        orientation: Qt.Horizontal
+
+                        handle: Rectangle {
+                            implicitWidth: Style.dp(8)
+                            color: SplitHandle.pressed ? Qt.rgba(theme.accent.r, theme.accent.g, theme.accent.b, 0.35)
+                                 : SplitHandle.hovered ? Qt.rgba(theme.accent.r, theme.accent.g, theme.accent.b, 0.15)
+                                 : "transparent"
+                            Rectangle {
+                                anchors.centerIn: parent
+                                width: 2
+                                height: Style.dp(36)
+                                radius: 1
+                                color: SplitHandle.hovered || SplitHandle.pressed ? theme.accent : theme.border
+                            }
+                        }
 
                         ColumnLayout {
                             visible: root.viewStyle === "edit" || root.viewStyle === "split"
-                            Layout.fillWidth: true
-                            Layout.fillHeight: true
+                            SplitView.preferredWidth: noteSplitView.width * 0.5
+                            SplitView.minimumWidth: Style.dp(180)
+                            SplitView.fillWidth: root.viewStyle === "edit"
                             spacing: Style.padXS()
 
                             Text {
@@ -336,22 +418,61 @@ Item {
                                 font.bold: true
                             }
 
-                            NotesField {
-                                id: editorArea
+                            Rectangle {
                                 Layout.fillWidth: true
                                 Layout.fillHeight: true
-                                font.family: "monospace"
-                                onTextChanged: {
-                                    if (text !== notesModel.currentNoteContent)
-                                        root.noteDirty = true;
+                                color: theme.isDark ? Qt.rgba(1, 1, 1, 0.04) : Qt.rgba(0, 0, 0, 0.04)
+                                radius: Math.min(4, theme.radius)
+                                border.width: 1
+                                border.color: editorArea.activeFocus ? theme.accent : theme.border
+
+                                Flickable {
+                                    id: editorFlick
+                                    anchors.fill: parent
+                                    contentWidth: width
+                                    contentHeight: Math.max(height, editorArea.contentHeight + Style.dp(24))
+                                    boundsBehavior: Flickable.StopAtBounds
+                                    clip: true
+                                    ScrollBar.vertical: ScrollBar {
+                                        policy: ScrollBar.AsNeeded
+                                    }
+
+                                    TextEdit {
+                                        id: editorArea
+                                        width: editorFlick.width - Style.dp(12)
+                                        height: editorFlick.contentHeight
+                                        color: theme.foreground
+                                        selectionColor: theme.selection
+                                        selectedTextColor: theme.foreground
+                                        font.pixelSize: Style.fs(14)
+                                        font.family: "monospace"
+                                        leftPadding: Style.dp(12)
+                                        rightPadding: Style.dp(12)
+                                        topPadding: Style.dp(10)
+                                        bottomPadding: Style.dp(10)
+                                        selectByMouse: true
+                                        wrapMode: TextEdit.Wrap
+                                        onTextChanged: {
+                                            if (text !== notesModel.currentNoteContent)
+                                                root.noteDirty = true;
+                                        }
+                                        onCursorRectangleChanged: {
+                                            var r = cursorRectangle;
+                                            if (editorFlick.contentY >= r.y)
+                                                editorFlick.contentY = Math.max(0, r.y - Style.dp(8));
+                                            else if (editorFlick.contentY + editorFlick.height <= r.y + r.height)
+                                                editorFlick.contentY = Math.min(editorFlick.contentHeight - editorFlick.height,
+                                                                                r.y + r.height - editorFlick.height + Style.dp(8));
+                                        }
+                                    }
                                 }
                             }
                         }
 
                         ColumnLayout {
                             visible: root.viewStyle === "preview" || root.viewStyle === "split"
-                            Layout.fillWidth: true
-                            Layout.fillHeight: true
+                            SplitView.fillWidth: true
+                            SplitView.minimumWidth: Style.dp(180)
                             spacing: Style.padXS()
 
                             Text {
@@ -371,15 +492,20 @@ Item {
                                 border.width: 1
 
                                 Flickable {
+                                    id: previewFlick
                                     anchors.fill: parent
                                     anchors.margins: Style.padMD()
                                     contentWidth: width
                                     contentHeight: previewText.implicitHeight
+                                    boundsBehavior: Flickable.StopAtBounds
                                     clip: true
+                                    ScrollBar.vertical: ScrollBar {
+                                        policy: ScrollBar.AsNeeded
+                                    }
 
                                     Text {
                                         id: previewText
-                                        width: parent.width
+                                        width: previewFlick.width - Style.dp(8)
                                         textFormat: Text.MarkdownText
                                         text: editorArea.text
                                         color: theme.foreground
