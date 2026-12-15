@@ -13,6 +13,7 @@
         <file alias="ConfirmDialog.qml">ConfirmDialog.qml</file>
         <file alias="HelpOverlay.qml">HelpOverlay.qml</file>
         <file alias="NotificationBanner.qml">NotificationBanner.qml</file>
+        <file alias="OverviewView.qml">OverviewView.qml</file>
         <file alias="NotesView.qml">NotesView.qml</file>
         <file alias="QuickNoteDialog.qml">QuickNoteDialog.qml</file>
         <file alias="RoutineView.qml">RoutineView.qml</file>

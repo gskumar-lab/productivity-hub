@@ -10,6 +10,8 @@ Item {
     property string logSource: "hub" // "hub" or "sync"
     property string manualTopic: "hub"
 
+    signal openOverviewRequested()
+
     Connections {
         target: paths
         function onPathsChanged() {
@@ -74,7 +76,7 @@ Item {
                                 wrapMode: Text.WordWrap
                             }
 
-                            RowLayout {
+                            ColumnLayout {
                                 Layout.fillWidth: true
                                 spacing: Style.padSM()
                                 Field {
@@ -83,14 +85,19 @@ Item {
                                     text: paths.suiteRoot
                                     onAccepted: applyFolderBtn.clicked()
                                 }
-                                FlatButton {
-                                    text: qsTr("Browse...")
-                                    onClicked: hub.browseDataFolder()
-                                }
-                                AccentButton {
-                                    id: applyFolderBtn
-                                    text: qsTr("Apply")
-                                    onClicked: hub.applyDataFolder(dataFolderInput.text)
+                                RowLayout {
+                                    Layout.fillWidth: true
+                                    spacing: Style.padSM()
+                                    Item { Layout.fillWidth: true }
+                                    FlatButton {
+                                        text: qsTr("Browse...")
+                                        onClicked: hub.browseDataFolder()
+                                    }
+                                    AccentButton {
+                                        id: applyFolderBtn
+                                        text: qsTr("Apply")
+                                        onClicked: hub.applyDataFolder(dataFolderInput.text)
+                                    }
                                 }
                             }
                         }
@@ -186,16 +193,19 @@ Item {
 
                                 RowLayout {
                                     spacing: Style.padXS()
+                                    height: Style.dp(38)
 
                                     Text {
                                         text: qsTr("Interval:")
                                         color: theme.muted
                                         font.pixelSize: Style.fs(13)
+                                        Layout.alignment: Qt.AlignVCenter
                                     }
 
                                     ThemedComboBox {
                                         id: syncIntervalCombo
-                                        width: Style.dp(120)
+                                        width: Style.dp(132)
+                                        Layout.alignment: Qt.AlignVCenter
                                         textRole: "label"
                                         valueRole: "mins"
                                         model: [
@@ -235,7 +245,7 @@ Item {
                                 wrapMode: Text.WordWrap
                             }
 
-                            RowLayout {
+                            ColumnLayout {
                                 Layout.fillWidth: true
                                 spacing: Style.padSM()
                                 Field {
@@ -245,24 +255,29 @@ Item {
                                     placeholderText: qsTr("Git Remote URL (e.g. git@github.com:user/repo.git)")
                                     onAccepted: gitSync.setRemoteUrl(remoteField.text, false)
                                 }
-                                FlatButton {
-                                    text: qsTr("Set Remote")
-                                    onClicked: gitSync.setRemoteUrl(remoteField.text, false)
-                                }
-                                AccentButton {
-                                    text: gitSync.syncing ? qsTr("Syncing...") : qsTr("Force Sync")
-                                    enabled: !gitSync.syncing
-                                    onClicked: {
-                                        if (remoteField.text.trim() !== "" && remoteField.text.trim() !== gitSync.remoteUrl)
-                                            gitSync.setRemoteUrl(remoteField.text, true);
-                                        else
-                                            gitSync.sync(true);
+                                RowLayout {
+                                    Layout.fillWidth: true
+                                    spacing: Style.padSM()
+                                    Item { Layout.fillWidth: true }
+                                    FlatButton {
+                                        text: qsTr("Set Remote")
+                                        onClicked: gitSync.setRemoteUrl(remoteField.text, false)
+                                    }
+                                    AccentButton {
+                                        text: gitSync.syncing ? qsTr("Syncing...") : qsTr("Force Sync")
+                                        enabled: !gitSync.syncing
+                                        onClicked: {
+                                            if (remoteField.text.trim() !== "" && remoteField.text.trim() !== gitSync.remoteUrl)
+                                                gitSync.setRemoteUrl(remoteField.text, true);
+                                            else
+                                                gitSync.sync(true);
+                                        }
                                     }
                                 }
                             }
 
                             // Interactive Conflict Resolution Bar
-                            RowLayout {
+                            Flow {
                                 visible: gitSync.conflict
                                 Layout.fillWidth: true
                                 spacing: Style.padSM()
@@ -306,7 +321,7 @@ Item {
                                 font.bold: true
                             }
 
-                            RowLayout {
+                            Flow {
                                 Layout.fillWidth: true
                                 spacing: Style.padSM()
                                 AccentButton {
@@ -314,6 +329,7 @@ Item {
                                     onClicked: hub.runMasterCheck(false)
                                 }
                                 ChoiceButton {
+                                    implicitHeight: Style.dp(36)
                                     text: hub.masterCronEnabled ? qsTr("Master Cron: ON") : qsTr("Master Cron: OFF")
                                     active: hub.masterCronEnabled
                                     onClicked: hub.toggleMasterCron()
@@ -338,17 +354,81 @@ Item {
                             spacing: Style.padSM()
 
                             Text {
-                                text: qsTr("Window & System Tray")
+                                text: qsTr("Startup, Window & System Tray")
                                 color: theme.foreground
                                 font.pixelSize: Style.fs(16)
                                 font.bold: true
                             }
 
-                            RowLayout {
+                            Flow {
+                                Layout.fillWidth: true
+                                spacing: Style.padSM()
+
+                                RowLayout {
+                                    spacing: Style.padXS()
+                                    height: Style.dp(36)
+
+                                    Rectangle {
+                                        width: Style.dp(20)
+                                        height: Style.dp(20)
+                                        radius: Math.min(4, theme.radius)
+                                        color: settings && settings.showOverviewOnStartup ? theme.accent : "transparent"
+                                        border.width: overviewCheckFocus.activeFocus ? 2 : 1
+                                        border.color: overviewCheckFocus.activeFocus ? theme.foreground
+                                                    : (settings && settings.showOverviewOnStartup ? theme.accent : theme.border)
+
+                                        Text {
+                                            anchors.centerIn: parent
+                                            visible: settings && settings.showOverviewOnStartup
+                                            text: "✔"
+                                            color: theme.accentForeground
+                                            font.pixelSize: Style.fs(12)
+                                            font.bold: true
+                                        }
+
+                                        MouseArea {
+                                            id: overviewCheckFocus
+                                            anchors.fill: parent
+                                            cursorShape: Qt.PointingHandCursor
+                                            activeFocusOnTab: true
+                                            onClicked: {
+                                                if (settings)
+                                                    settings.showOverviewOnStartup = !settings.showOverviewOnStartup;
+                                            }
+                                            Keys.onSpacePressed: clicked(null)
+                                            Keys.onReturnPressed: clicked(null)
+                                        }
+                                    }
+
+                                    Text {
+                                        text: qsTr("Show Overview / Dashboard on startup")
+                                        color: theme.foreground
+                                        font.pixelSize: Style.fs(13)
+
+                                        MouseArea {
+                                            anchors.fill: parent
+                                            cursorShape: Qt.PointingHandCursor
+                                            onClicked: {
+                                                if (settings)
+                                                    settings.showOverviewOnStartup = !settings.showOverviewOnStartup;
+                                            }
+                                        }
+                                    }
+                                }
+
+                                FlatButton {
+                                    text: qsTr("Open Overview")
+                                    implicitHeight: Style.dp(36)
+                                    onClicked: root.openOverviewRequested()
+                                }
+                            }
+
+                            ColumnLayout {
                                 Layout.fillWidth: true
                                 spacing: Style.padSM()
 
                                 ChoiceButton {
+                                    implicitHeight: Style.dp(36)
                                     text: settings && settings.minimizeToTray
                                           ? qsTr("Minimize to Tray on Close: ON")
                                           : qsTr("Minimize to Tray on Close: OFF")
@@ -389,15 +469,13 @@ Item {
                     anchors.margins: Style.padBase()
                     spacing: Style.padSM()
 
-                    RowLayout {
+                    Flow {
                         Layout.fillWidth: true
                         spacing: Style.padSM()
 
                         ChoiceButton { text: qsTr("Hub Log"); active: root.logSource === "hub"; onClicked: root.logSource = "hub" }
                         ChoiceButton { text: qsTr("Sync Log"); active: root.logSource === "sync"; onClicked: root.logSource = "sync" }
                         ChoiceButton { text: qsTr("Manuals"); active: root.logSource === "manuals"; onClicked: root.logSource = "manuals" }
-
-                        Item { Layout.fillWidth: true }
 
                         FlatButton {
                             visible: root.logSource !== "manuals"

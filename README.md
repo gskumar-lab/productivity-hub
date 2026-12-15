@@ -27,10 +27,16 @@ productivity-hub
 
 ---
 
-## What's Inside (6 Tabs)
+## What's Inside
+
+### 0. Daily Overview / Dashboard (`0`, Optional on Startup)
+- **At-a-Glance Summary:** See today's routine progress, pending/overdue tasks, active timers, upcoming reminders, and recent quick notes in one place.
+- **Quick Actions:** Check off routine items or tasks, start a Pomodoro/timer, or capture a quick note directly from the dashboard.
+- **Always Show Option:** Toggle **Always show** in the bottom-right corner (or in **Settings**) to open the Overview automatically whenever you launch the app.
 
 ### 1. Notes (`1`)
-- **Vault:** Organize Markdown (`.md`) notes in folders. Switch between **Edit** (monospace Markdown), **Preview** (formatted view), or **Split** (side-by-side). Prompts before discarding unsaved changes.
+- **Vault:** Organize Markdown (`.md`) notes in folders. Switch between **Edit** (scrollable monospace Markdown), **Preview** (formatted view), or **Split** (resizable side-by-side). Prompts before discarding unsaved changes.
+- **Full-Screen Reading Mode:** Click **Full Screen** (or press `F11`) on any note to read distraction-free; press `Esc` or `F11` to exit.
 - **Quick Notes:** Capture fast timestamped thoughts with one click (or `Ctrl + Shift + N` from anywhere in the app) and copy any note to your clipboard.
 - **Search & Tags:** Search across *all* Markdown notes and Quick Notes by keyword, or browse notes by `#tag`.
 
@@ -64,10 +70,11 @@ productivity-hub
 
 | Shortcut | What it does |
 |---|---|
-| `1` – `6` | Switch between tabs (Notes, Routine, Tasks, Timers, Reminders, Settings) |
+| `0` – `6` | Switch between Overview (`0`) and workspace tabs (`1`–`6`) |
 | `?` | Show or hide the keyboard shortcuts cheat sheet |
 | `Ctrl + Shift + N` | Open the Quick Note popup from any tab |
 | `Ctrl + S` | Save the current Markdown note (in Notes) |
+| `F11` | Toggle full-screen reading mode (in Notes) |
 | `Ctrl +` / `Ctrl -` / `Ctrl 0` | Make UI text larger / smaller / reset to 100% |
 | `Space` / `Enter` | Complete the selected task (in Routine) |
 | `S` / `A` / `E` / `X` | Skip / Add / Edit / Delete task (in Routine) |
