@@ -48,6 +48,8 @@ public:
     QString syncLogFile() const;
     QString syncLockFile() const;
     QString timerStatusFile() const;
+    QString timersStateFile() const;
+    QString timerWorkerPidFile() const;
     static QString tmpTimerStatusFile();
 
     bool autosyncEnabled() const;

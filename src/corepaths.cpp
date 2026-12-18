@@ -168,6 +168,16 @@ QString CorePaths::timerStatusFile() const
     return m_stateDir + QStringLiteral("/timer.status");
 }
 
+QString CorePaths::timersStateFile() const
+{
+    return m_stateDir + QStringLiteral("/timers.json");
+}
+
+QString CorePaths::timerWorkerPidFile() const
+{
+    return m_stateDir + QStringLiteral("/timer-worker.pid");
+}
+
 QString CorePaths::tmpTimerStatusFile()
 {
     return QStringLiteral("/tmp/qtimer.status");

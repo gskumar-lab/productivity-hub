@@ -82,6 +82,8 @@ private:
 
     void startTicking();
     void onTick();
+    void saveState() const;
+    void loadState();
     void updateStatusFiles(bool writeStateFile = true);
     void clearStatusFiles();
     void ensureDefaultPresets();

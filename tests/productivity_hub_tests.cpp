@@ -328,6 +328,22 @@ private slots:
         timers.clearFinished();
         QCOMPARE(timers.activeTimers().size(), 0);
         QVERIFY(!timers.hasFinished());
+
+        // Persistence across TimersModel instances
+        {
+            TimersModel t1(&paths);
+            const int cid = t1.startCountdown(QStringLiteral("10m"), QStringLiteral("Persisted"));
+            QVERIFY(cid > 0);
+            QVERIFY(QFileInfo::exists(paths.timersStateFile()));
+        }
+        {
+            TimersModel t2(&paths);
+            QCOMPARE(t2.activeTimers().size(), 1);
+            QCOMPARE(t2.activeTimers().first().toMap().value(QStringLiteral("label")).toString(),
+                     QStringLiteral("Persisted"));
+            t2.stopTimer(t2.activeTimers().first().toMap().value(QStringLiteral("id")).toInt());
+            QVERIFY(!QFileInfo::exists(paths.timersStateFile()));
+        }
     }
 
     void nativeTasksTodoTxtAndChecklists()

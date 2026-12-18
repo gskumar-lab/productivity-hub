@@ -8,6 +8,9 @@
 #include <QFile>
 #include <QFileInfo>
 #include <QGuiApplication>
+#include <QJsonArray>
+#include <QJsonDocument>
+#include <QJsonObject>
 #include <QRegularExpression>
 #include <QVariantMap>
 #include <climits>
@@ -24,14 +27,17 @@ TimersModel::TimersModel(CorePaths *paths, GitSync *gitSync, QObject *parent)
 
     if (m_paths) {
         connect(m_paths, &CorePaths::pathsChanged, this, &TimersModel::reloadPresets);
+        connect(m_paths, &CorePaths::pathsChanged, this, &TimersModel::loadState);
         if (m_gitSync)
             connect(m_gitSync, &GitSync::dataReloaded, this, &TimersModel::reloadPresets);
         reloadPresets();
+        loadState();
     }
 }
 
 TimersModel::~TimersModel()
 {
+    saveState();
     clearStatusFiles();
 }
 
@@ -190,6 +196,7 @@ int TimersModel::startCountdownSecs(int secs, const QString &label)
     entry.currentSecs = secs;
     m_timers.prepend(entry);
     startTicking();
+    saveState();
     updateStatusFiles();
     emit timersChanged();
     if (m_paths)
@@ -207,6 +214,7 @@ int TimersModel::startStopwatch(const QString &label)
     entry.currentSecs = 0;
     m_timers.prepend(entry);
     startTicking();
+    saveState();
     updateStatusFiles();
     emit timersChanged();
     if (m_paths)
@@ -243,6 +251,7 @@ int TimersModel::startPomodoroSecs(int workSecs, int breakSecs)
     entry.currentSecs = workSecs;
     m_timers.prepend(entry);
     startTicking();
+    saveState();
     updateStatusFiles();
     emit timersChanged();
     if (m_paths)
@@ -268,6 +277,7 @@ void TimersModel::togglePause(int id)
     if (idx < 0 || m_timers.at(idx).finished)
         return;
     m_timers[idx].paused = !m_timers[idx].paused;
+    saveState();
     updateStatusFiles();
     emit timersChanged();
 }
@@ -290,6 +300,7 @@ void TimersModel::skipTimer(int id)
         t.currentSecs = 0;
         t.finished = true;
     }
+    saveState();
     updateStatusFiles();
     emit timersChanged();
 }
@@ -320,6 +331,7 @@ void TimersModel::resetTimer(int id)
         t.currentSecs = t.totalSecs;
     }
     startTicking();
+    saveState();
     updateStatusFiles();
     emit timersChanged();
 }
@@ -332,6 +344,7 @@ void TimersModel::stopTimer(int id)
     m_timers.removeAt(idx);
     if (m_timers.isEmpty())
         m_tickTimer.stop();
+    saveState();
     updateStatusFiles();
     emit timersChanged();
 }
@@ -348,6 +361,7 @@ void TimersModel::extendTimer(int id, int seconds)
     t.currentSecs += seconds;
     t.totalSecs += seconds;
     startTicking();
+    saveState();
     updateStatusFiles();
     emit timersChanged();
 }
@@ -365,6 +379,7 @@ void TimersModel::clearFinished()
         return;
     if (m_timers.isEmpty())
         m_tickTimer.stop();
+    saveState();
     updateStatusFiles();
     emit timersChanged();
 }
@@ -375,6 +390,7 @@ void TimersModel::lapStopwatch(int id)
     if (idx < 0 || m_timers.at(idx).kind != QStringLiteral("stopwatch"))
         return;
     m_timers[idx].laps.prepend(formatTime(m_timers.at(idx).currentSecs));
+    saveState();
     emit timersChanged();
 }
 
@@ -489,10 +505,129 @@ void TimersModel::onTick()
 
     if (!anyActive)
         m_tickTimer.stop();
+    if (stateTransition || !anyActive)
+        saveState();
     if (changed || !anyActive)
         updateStatusFiles(stateTransition || !anyActive);
     if (changed)
         emit timersChanged();
+}
+
+void TimersModel::saveState() const
+{
+    if (!m_paths)
+        return;
+    const QString stateFile = m_paths->timersStateFile();
+    if (m_timers.isEmpty()) {
+        QFile::remove(stateFile);
+        return;
+    }
+
+    QJsonArray arr;
+    for (const TimerEntry &t : m_timers) {
+        QJsonObject obj;
+        obj.insert(QStringLiteral("id"), t.id);
+        obj.insert(QStringLiteral("kind"), t.kind);
+        obj.insert(QStringLiteral("label"), t.label);
+        obj.insert(QStringLiteral("totalSecs"), t.totalSecs);
+        obj.insert(QStringLiteral("currentSecs"), t.currentSecs);
+        obj.insert(QStringLiteral("paused"), t.paused);
+        obj.insert(QStringLiteral("finished"), t.finished);
+        obj.insert(QStringLiteral("phase"), t.phase);
+        obj.insert(QStringLiteral("workSecs"), t.workSecs);
+        obj.insert(QStringLiteral("breakSecs"), t.breakSecs);
+        obj.insert(QStringLiteral("cycle"), t.cycle);
+        QJsonArray lapsArr;
+        for (const QString &lap : t.laps)
+            lapsArr.append(lap);
+        obj.insert(QStringLiteral("laps"), lapsArr);
+        arr.append(obj);
+    }
+
+    QJsonObject root;
+    root.insert(QStringLiteral("savedAt"), QDateTime::currentSecsSinceEpoch());
+    root.insert(QStringLiteral("nextId"), m_nextId);
+    root.insert(QStringLiteral("autoAdvancePomodoro"), m_autoAdvancePomodoro);
+    root.insert(QStringLiteral("timers"), arr);
+
+    m_paths->ensureDirectories();
+    CorePaths::writeFileAtomically(stateFile, QJsonDocument(root).toJson(QJsonDocument::Compact));
+}
+
+void TimersModel::loadState()
+{
+    if (!m_paths)
+        return;
+    const QString stateFile = m_paths->timersStateFile();
+    QFile f(stateFile);
+    if (!f.open(QIODevice::ReadOnly))
+        return;
+
+    const QJsonDocument doc = QJsonDocument::fromJson(f.readAll());
+    f.close();
+    if (!doc.isObject())
+        return;
+
+    const QJsonObject root = doc.object();
+    const qint64 savedAt = root.value(QStringLiteral("savedAt")).toInteger();
+    const qint64 nowEpoch = QDateTime::currentSecsSinceEpoch();
+    const int elapsed = (savedAt > 0 && nowEpoch > savedAt)
+                            ? static_cast<int>(qMin<qint64>(nowEpoch - savedAt, 86400))
+                            : 0;
+
+    m_nextId = qMax(1, root.value(QStringLiteral("nextId")).toInt(1));
+    m_autoAdvancePomodoro = root.value(QStringLiteral("autoAdvancePomodoro")).toBool(false);
+
+    m_timers.clear();
+    const QJsonArray arr = root.value(QStringLiteral("timers")).toArray();
+    bool anyActive = false;
+    for (const QJsonValue &val : arr) {
+        const QJsonObject obj = val.toObject();
+        TimerEntry t;
+        t.id = obj.value(QStringLiteral("id")).toInt();
+        t.kind = obj.value(QStringLiteral("kind")).toString();
+        t.label = obj.value(QStringLiteral("label")).toString();
+        t.totalSecs = obj.value(QStringLiteral("totalSecs")).toInt();
+        t.currentSecs = obj.value(QStringLiteral("currentSecs")).toInt();
+        t.paused = obj.value(QStringLiteral("paused")).toBool(false);
+        t.finished = obj.value(QStringLiteral("finished")).toBool(false);
+        t.phase = obj.value(QStringLiteral("phase")).toString();
+        t.workSecs = obj.value(QStringLiteral("workSecs")).toInt(1500);
+        t.breakSecs = obj.value(QStringLiteral("breakSecs")).toInt(300);
+        t.cycle = obj.value(QStringLiteral("cycle")).toInt(1);
+        for (const QJsonValue &lv : obj.value(QStringLiteral("laps")).toArray())
+            t.laps << lv.toString();
+
+        const bool waitingPhase = (t.kind == QStringLiteral("pomodoro"))
+                                  && (t.phase == QStringLiteral("await_break")
+                                      || t.phase == QStringLiteral("await_work"));
+        if (!t.finished && !t.paused && !waitingPhase && elapsed > 0) {
+            if (t.kind == QStringLiteral("stopwatch")) {
+                t.currentSecs += elapsed;
+            } else {
+                t.currentSecs = qMax(0, t.currentSecs - elapsed);
+                if (t.currentSecs <= 0) {
+                    if (t.kind == QStringLiteral("pomodoro"))
+                        t.phase = (t.phase == QStringLiteral("work"))
+                                      ? QStringLiteral("await_break")
+                                      : QStringLiteral("await_work");
+                    else
+                        t.finished = true;
+                }
+            }
+        }
+        if (!t.finished)
+            anyActive = true;
+        if (t.id >= m_nextId)
+            m_nextId = t.id + 1;
+        m_timers << t;
+    }
+
+    if (anyActive)
+        startTicking();
+    updateStatusFiles();
+    emit autoAdvanceChanged();
+    emit timersChanged();
 }
 
 void TimersModel::updateStatusFiles(bool writeStateFile)
