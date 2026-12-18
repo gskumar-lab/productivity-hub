@@ -379,6 +379,31 @@ private slots:
         QVERIFY(RemindersModel::parseReminderTime(QStringLiteral("13:00"), &secs, &label, ref));
         QCOMPARE(secs, 23 * 3600);
 
+        // Date + time & relative day parsing (ref is 2026-12-02 14:00, Wednesday)
+        QString rec;
+        QVERIFY(RemindersModel::parseReminderTime(QStringLiteral("tomorrow 9am"), &secs, &label, ref, &rec));
+        QCOMPARE(secs, 19 * 3600);
+        QVERIFY(rec.isEmpty());
+
+        QVERIFY(RemindersModel::parseReminderTime(QStringLiteral("2026-12-04 14:00"), &secs, &label, ref, &rec));
+        QCOMPARE(secs, 48 * 3600);
+        QVERIFY(rec.isEmpty());
+
+        // Recurring expressions
+        QVERIFY(RemindersModel::parseReminderTime(QStringLiteral("every 1h"), &secs, &label, ref, &rec));
+        QCOMPARE(secs, 3600);
+        QCOMPARE(rec, QStringLiteral("every 1h"));
+
+        QVERIFY(RemindersModel::parseReminderTime(QStringLiteral("daily 09:00"), &secs, &label, ref, &rec));
+        QCOMPARE(secs, 19 * 3600);
+        QCOMPARE(rec, QStringLiteral("daily 09:00"));
+
+        const QDateTime friRef(QDate(2026, 12, 4), QTime(19, 0, 0)); // Friday 19:00
+        QVERIFY(RemindersModel::parseReminderTime(QStringLiteral("weekdays 18:00"), &secs, &label, friRef, &rec));
+        // Skips Sat & Sun -> Monday 2026-12-07 18:00 (71h later)
+        QCOMPARE(secs, 71 * 3600);
+        QCOMPARE(rec, QStringLiteral("weekdays 18:00"));
+
         // Stale .job cleanup on reload
         QTemporaryDir dir;
         CorePaths paths(nullptr, dir.path());

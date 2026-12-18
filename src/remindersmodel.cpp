@@ -73,15 +73,111 @@ QString RemindersModel::formatRemaining(qint64 secs)
     return out;
 }
 
+static QTime parseClockString(const QString &raw)
+{
+    QString clean = raw.trimmed().toLower();
+    clean.remove(QLatin1Char(' '));
+    QTime t = QTime::fromString(clean, QStringLiteral("H:mm"));
+    if (!t.isValid()) t = QTime::fromString(clean, QStringLiteral("HH:mm"));
+    if (!t.isValid()) t = QTime::fromString(clean, QStringLiteral("H:mm:ss"));
+    if (!t.isValid()) t = QLocale::c().toTime(clean, QStringLiteral("h:mmap"));
+    if (!t.isValid()) t = QLocale::c().toTime(clean, QStringLiteral("hap"));
+    return t;
+}
+
 bool RemindersModel::parseReminderTime(const QString &rawInput, int *secsOut, QString *labelOut,
-                                       const QDateTime &now)
+                                       const QDateTime &now, QString *recurrenceOut)
 {
     if (secsOut) *secsOut = 0;
     if (labelOut) labelOut->clear();
+    if (recurrenceOut) recurrenceOut->clear();
 
     const QString trimmed = rawInput.trimmed();
     if (trimmed.isEmpty())
         return false;
+
+    const QString lowerTrimmed = trimmed.toLower();
+
+    // Recurring interval: "every 30m", "every 1h", "every 45s"
+    static const QRegularExpression everyRe(QStringLiteral("^every\\s+(\\d+)\\s*([smh])$"));
+    const auto evm = everyRe.match(lowerTrimmed);
+    if (evm.hasMatch()) {
+        int subSecs = 0;
+        QString subLabel;
+        if (!parseReminderTime(evm.captured(1) + evm.captured(2), &subSecs, &subLabel, now, nullptr) || subSecs <= 0)
+            return false;
+        if (secsOut) *secsOut = subSecs;
+        if (labelOut) *labelOut = QStringLiteral("every %1").arg(subLabel);
+        if (recurrenceOut) *recurrenceOut = QStringLiteral("every %1").arg(subLabel);
+        return true;
+    }
+
+    // Recurring daily / weekdays: "daily 09:00", "daily 9am", "weekdays 18:00"
+    static const QRegularExpression dailyRe(QStringLiteral("^(daily|weekdays)\\s+(.+)$"));
+    const auto dm = dailyRe.match(lowerTrimmed);
+    if (dm.hasMatch()) {
+        const QString kind = dm.captured(1);
+        const QTime targetTime = parseClockString(dm.captured(2));
+        if (!targetTime.isValid())
+            return false;
+        QDate d = now.date();
+        QDateTime target(d, targetTime);
+        if (now.secsTo(target) <= 0)
+            target = target.addDays(1);
+        if (kind == QStringLiteral("weekdays")) {
+            while (target.date().dayOfWeek() > 5)
+                target = target.addDays(1);
+        }
+        const qint64 diff = now.secsTo(target);
+        if (diff <= 0 || diff > INT_MAX)
+            return false;
+        if (secsOut) *secsOut = static_cast<int>(diff);
+        const QString hhmm = targetTime.toString(QStringLiteral("HH:mm"));
+        if (labelOut) *labelOut = QStringLiteral("%1 %2").arg(kind, hhmm);
+        if (recurrenceOut) *recurrenceOut = QStringLiteral("%1 %2").arg(kind, hhmm);
+        return true;
+    }
+
+    // Relative day + time: "today 18:00", "tomorrow 9am", "tomorrow 14:30"
+    static const QRegularExpression relDayRe(QStringLiteral("^(today|tomorrow)(?:\\s+(.+))?$"));
+    const auto rdm = relDayRe.match(lowerTrimmed);
+    if (rdm.hasMatch()) {
+        const QString dayWord = rdm.captured(1);
+        const QString timePart = rdm.captured(2).trimmed();
+        const QTime targetTime = timePart.isEmpty() ? QTime(9, 0) : parseClockString(timePart);
+        if (!targetTime.isValid())
+            return false;
+        QDate targetDate = now.date();
+        if (dayWord == QStringLiteral("tomorrow"))
+            targetDate = targetDate.addDays(1);
+        const QDateTime target(targetDate, targetTime);
+        const qint64 diff = now.secsTo(target);
+        if (diff <= 0 || diff > INT_MAX)
+            return false;
+        if (secsOut) *secsOut = static_cast<int>(diff);
+        if (labelOut) *labelOut = QStringLiteral("%1 %2").arg(dayWord, targetTime.toString(QStringLiteral("HH:mm")));
+        return true;
+    }
+
+    // Explicit date (+ optional time): "2026-12-20 14:30", "2026-12-20 2:30pm", "2026-12-20"
+    static const QRegularExpression isoDateTimeRe(QStringLiteral("^(\\d{4}-\\d{2}-\\d{2})(?:\\s+(.+))?$"));
+    const auto idm = isoDateTimeRe.match(lowerTrimmed);
+    if (idm.hasMatch()) {
+        const QDate d = QDate::fromString(idm.captured(1), QStringLiteral("yyyy-MM-dd"));
+        if (!d.isValid())
+            return false;
+        const QString timePart = idm.captured(2).trimmed();
+        const QTime targetTime = timePart.isEmpty() ? QTime(9, 0) : parseClockString(timePart);
+        if (!targetTime.isValid())
+            return false;
+        const QDateTime target(d, targetTime);
+        const qint64 diff = now.secsTo(target);
+        if (diff <= 0 || diff > INT_MAX)
+            return false;
+        if (secsOut) *secsOut = static_cast<int>(diff);
+        if (labelOut) *labelOut = target.toString(QStringLiteral("yyyy-MM-dd HH:mm"));
+        return true;
+    }
 
     QString clean = trimmed;
     clean.remove(QLatin1Char(' '));
@@ -116,12 +212,7 @@ bool RemindersModel::parseReminderTime(const QString &rawInput, int *secsOut, QS
     }
 
     // Wall-clock time (e.g. 14:30, 14:30:00, 2:30pm, 2pm)
-    QTime targetTime = QTime::fromString(clean, QStringLiteral("H:mm"));
-    if (!targetTime.isValid()) targetTime = QTime::fromString(clean, QStringLiteral("HH:mm"));
-    if (!targetTime.isValid()) targetTime = QTime::fromString(clean, QStringLiteral("H:mm:ss"));
-    if (!targetTime.isValid()) targetTime = QLocale::c().toTime(clean, QStringLiteral("h:mmap"));
-    if (!targetTime.isValid()) targetTime = QLocale::c().toTime(clean, QStringLiteral("hap"));
-
+    const QTime targetTime = parseClockString(clean);
     if (targetTime.isValid()) {
         QDateTime target(now.date(), targetTime);
         qint64 diff = now.secsTo(target);
@@ -387,7 +478,8 @@ bool RemindersModel::addReminder(const QString &timeExpr, const QString &message
 
     int secs = 0;
     QString label;
-    if (!parseReminderTime(trimmedTime, &secs, &label) || secs <= 0) {
+    QString recurrence;
+    if (!parseReminderTime(trimmedTime, &secs, &label, QDateTime::currentDateTime(), &recurrence) || secs <= 0) {
         emit errorOccurred(tr("Invalid time format: '%1'").arg(trimmedTime));
         return false;
     }
@@ -416,13 +508,13 @@ bool RemindersModel::addReminder(const QString &timeExpr, const QString &message
 
     // Pre-write job file with 0 PID placeholder before spawn so short-lived CLI callers
     // don't race with reload() before the detached worker writes its own PID.
-    const QByteArray initialData =
-        QStringLiteral("%1\n%2\n0\n%3\n")
-            .arg(nowEpoch)
-            .arg(secs)
-            .arg(cleanMsg)
-            .toUtf8();
-    CorePaths::writeFileAtomically(jobPath, initialData);
+    QString initPayload = QStringLiteral("%1\n%2\n0\n%3\n")
+                              .arg(nowEpoch)
+                              .arg(secs)
+                              .arg(cleanMsg);
+    if (!recurrence.isEmpty())
+        initPayload += recurrence + QLatin1Char('\n');
+    CorePaths::writeFileAtomically(jobPath, initPayload.toUtf8());
 
     if (!QProcess::startDetached(exe, {QStringLiteral("--reminder-worker"), jobPath},
                                  QString(), &childPid)) {
@@ -432,14 +524,14 @@ bool RemindersModel::addReminder(const QString &timeExpr, const QString &message
     }
 
     if (childPid > 0) {
-        const QByteArray updatedData =
-            QStringLiteral("%1\n%2\n%3\n%4\n")
-                .arg(nowEpoch)
-                .arg(secs)
-                .arg(childPid)
-                .arg(cleanMsg)
-                .toUtf8();
-        CorePaths::writeFileAtomically(jobPath, updatedData);
+        QString updatedPayload = QStringLiteral("%1\n%2\n%3\n%4\n")
+                                     .arg(nowEpoch)
+                                     .arg(secs)
+                                     .arg(childPid)
+                                     .arg(cleanMsg);
+        if (!recurrence.isEmpty())
+            updatedPayload += recurrence + QLatin1Char('\n');
+        CorePaths::writeFileAtomically(jobPath, updatedPayload.toUtf8());
     }
 
     m_paths->logEvent(QStringLiteral("Reminder set (%1): %2").arg(label, cleanMsg));
@@ -627,6 +719,7 @@ int RemindersModel::runWorker(const QString &jobFilePath)
     const QString secsStr = QString::fromUtf8(f.readLine()).trimmed();
     f.readLine(); // skip old pid
     const QString msg = QString::fromUtf8(f.readLine()).trimmed();
+    const QString rec = f.atEnd() ? QString() : QString::fromUtf8(f.readLine()).trimmed();
     f.close();
 
     qint64 startEpoch = startStr.toLongLong();
@@ -638,9 +731,11 @@ int RemindersModel::runWorker(const QString &jobFilePath)
 
     const qint64 selfPid = QCoreApplication::applicationPid();
     auto writeJob = [&]() {
-        const QByteArray payload =
-            QStringLiteral("%1\n%2\n%3\n%4\n").arg(startEpoch).arg(secs).arg(selfPid).arg(msg).toUtf8();
-        CorePaths::writeFileAtomically(jobFilePath, payload);
+        QString payload =
+            QStringLiteral("%1\n%2\n%3\n%4\n").arg(startEpoch).arg(secs).arg(selfPid).arg(msg);
+        if (!rec.isEmpty())
+            payload += rec + QLatin1Char('\n');
+        CorePaths::writeFileAtomically(jobFilePath, payload.toUtf8());
     };
     writeJob();
 
@@ -658,7 +753,8 @@ int RemindersModel::runWorker(const QString &jobFilePath)
         appendHistoryToDir(QFileInfo(jobFilePath).dir().absolutePath(),
                            msg,
                            QDateTime::currentSecsSinceEpoch(),
-                           QStringLiteral("fired"));
+                           QStringLiteral("fired"),
+                           rec);
 
         Notifier::playSound();
         const QString action = Notifier::sendWithActions(
@@ -677,6 +773,15 @@ int RemindersModel::runWorker(const QString &jobFilePath)
             secs = 600;
             writeJob();
             continue;
+        }
+        if (!rec.isEmpty() && QFileInfo::exists(jobFilePath)) {
+            int nextSecs = 0;
+            if (parseReminderTime(rec, &nextSecs, nullptr, QDateTime::currentDateTime(), nullptr) && nextSecs > 0) {
+                startEpoch = QDateTime::currentSecsSinceEpoch();
+                secs = nextSecs;
+                writeJob();
+                continue;
+            }
         }
         break;
     }

@@ -41,7 +41,8 @@ public:
 
     // Pure time parser (unit-testable with explicit reference QDateTime).
     static bool parseReminderTime(const QString &rawInput, int *secsOut, QString *labelOut,
-                                  const QDateTime &now = QDateTime::currentDateTime());
+                                  const QDateTime &now = QDateTime::currentDateTime(),
+                                  QString *recurrenceOut = nullptr);
 
     // Runs inside the detached worker process (`productivity-hub --reminder-worker <jobFile>`).
     static int runWorker(const QString &jobFilePath);
