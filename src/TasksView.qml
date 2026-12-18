@@ -11,9 +11,25 @@ Item {
     property int pendingLineNumber: -1
     property string pendingDeleteRaw: ""
     property string quickDueDate: ""
+    property string quickReminderExpr: ""
+    property string taskRemDue: ""
 
     readonly property bool modalOpen: editTaskDialog.visible || confirmDeleteTaskDlg.visible
+                                      || taskReminderPopup.visible || addRemindPopup.visible
                                       || checklistsView.modalOpen
+
+    function defaultReminderForDue(dueIso) {
+        if (dueIso && dueIso !== "") {
+            var today = new Date();
+            var y = today.getFullYear();
+            var m = ("0" + (today.getMonth() + 1)).slice(-2);
+            var d = ("0" + today.getDate()).slice(-2);
+            var todayIso = y + "-" + m + "-" + d;
+            if (dueIso > todayIso)
+                return dueIso + " 09:00";
+        }
+        return "1h";
+    }
 
     function priorityColor(prio) {
         if (prio === "A") return theme.red;
@@ -123,7 +139,7 @@ Item {
                     }
                     Field {
                         id: quickTaskField
-                        width: Math.max(Style.dp(240), addRow.width - Style.dp(82 + addDueContainer.width + 290))
+                        width: Math.max(Style.dp(200), addRow.width - Style.dp(82 + addDueContainer.width + addRemindContainer.width + 300))
                         placeholderText: qsTr("Add task (+project @context due:tomorrow rec:1w)...")
                         onAccepted: addTaskBtn.clicked()
                     }
@@ -169,14 +185,136 @@ Item {
                             }
                         }
                     }
+                    Item {
+                        id: addRemindContainer
+                        implicitWidth: root.quickReminderExpr !== "" ? addRemChip.implicitWidth : addRemBtn.implicitWidth
+                        implicitHeight: Style.dp(38)
+
+                        Chip {
+                            id: addRemChip
+                            visible: root.quickReminderExpr !== ""
+                            anchors.verticalCenter: parent.verticalCenter
+                            text: qsTr("Remind: %1").arg(root.quickReminderExpr)
+                            focused: addRemChipMouse.activeFocus
+                            badgeColor: theme.accent
+
+                            MouseArea {
+                                id: addRemChipMouse
+                                anchors.fill: parent
+                                cursorShape: Qt.PointingHandCursor
+                                activeFocusOnTab: true
+                                onClicked: {
+                                    addRemField.text = root.quickReminderExpr;
+                                    addRemindPopup.open();
+                                    addRemField.forceActiveFocus();
+                                }
+                                Keys.onReturnPressed: onClicked(null)
+                                Keys.onSpacePressed: onClicked(null)
+                            }
+                        }
+
+                        FlatButton {
+                            id: addRemBtn
+                            visible: root.quickReminderExpr === ""
+                            text: qsTr("Remind")
+                            Accessible.name: qsTr("Set optional task reminder")
+                            implicitHeight: Style.dp(38)
+                            onClicked: {
+                                addRemField.text = root.defaultReminderForDue(root.quickDueDate);
+                                addRemindPopup.open();
+                                addRemField.forceActiveFocus();
+                            }
+                        }
+
+                        Popup {
+                            id: addRemindPopup
+                            y: parent.height + Style.dp(4)
+                            x: parent.width - width
+                            width: Style.dp(320)
+                            padding: Style.padMD()
+                            modal: false
+                            focus: true
+                            closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutside
+
+                            background: Rectangle {
+                                color: theme.panel
+                                border.color: theme.border
+                                border.width: 1
+                                radius: Math.min(8, theme.radius)
+                            }
+
+                            contentItem: ColumnLayout {
+                                spacing: Style.padSM()
+                                Text {
+                                    text: qsTr("Optional Task Reminder")
+                                    color: theme.foreground
+                                    font.pixelSize: Style.fs(14)
+                                    font.bold: true
+                                }
+                                Flow {
+                                    Layout.fillWidth: true
+                                    spacing: Style.padXS()
+                                    Repeater {
+                                        model: {
+                                            var items = ["15m", "30m", "1h", "tomorrow 09:00"];
+                                            if (root.quickDueDate !== "")
+                                                items.push(root.quickDueDate + " 09:00");
+                                            return items;
+                                        }
+                                        delegate: Chip {
+                                            text: modelData
+                                            active: addRemField.text.trim() === modelData
+                                            MouseArea {
+                                                anchors.fill: parent
+                                                cursorShape: Qt.PointingHandCursor
+                                                onClicked: addRemField.text = modelData
+                                            }
+                                        }
+                                    }
+                                }
+                                Field {
+                                    id: addRemField
+                                    Layout.fillWidth: true
+                                    placeholderText: qsTr("15m, 14:30, 2026-12-20 09:00...")
+                                    onAccepted: addRemApplyBtn.clicked()
+                                }
+                                RowLayout {
+                                    Layout.fillWidth: true
+                                    FlatButton {
+                                        text: qsTr("Clear")
+                                        implicitHeight: Style.dp(30)
+                                        onClicked: {
+                                            root.quickReminderExpr = "";
+                                            addRemindPopup.close();
+                                        }
+                                    }
+                                    Item { Layout.fillWidth: true }
+                                    AccentButton {
+                                        id: addRemApplyBtn
+                                        text: qsTr("Use")
+                                        implicitHeight: Style.dp(30)
+                                        onClicked: {
+                                            root.quickReminderExpr = addRemField.text.trim();
+                                            addRemindPopup.close();
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
                     AccentButton {
                         id: addTaskBtn
                         text: qsTr("Add Task")
                         onClicked: {
+                            var taskText = quickTaskField.text.trim();
+                            var remExpr = root.quickReminderExpr;
                             if (tasksModel.addTask(quickTaskField.text, quickPrioCombo.currentValue, root.quickDueDate)) {
+                                if (remExpr !== "" && taskText !== "")
+                                    reminders.addReminder(remExpr, taskText);
                                 quickTaskField.text = "";
                                 quickPrioCombo.currentIndex = 0;
                                 root.quickDueDate = "";
+                                root.quickReminderExpr = "";
                             }
                         }
                     }
@@ -415,6 +553,19 @@ Item {
                             }
 
                             FlatButton {
+                                visible: !modelData.done
+                                text: qsTr("Remind")
+                                implicitHeight: Style.dp(28)
+                                onClicked: {
+                                    root.taskRemDue = modelData.due || "";
+                                    taskRemTimeField.text = root.defaultReminderForDue(root.taskRemDue);
+                                    taskRemMsgField.text = modelData.raw;
+                                    taskReminderPopup.open();
+                                    taskRemTimeField.forceActiveFocus();
+                                }
+                            }
+
+                            FlatButton {
                                 text: qsTr("Edit")
                                 implicitHeight: Style.dp(28)
                                 onClicked: {
@@ -503,6 +654,87 @@ Item {
                     onClicked: {
                         if (tasksModel.replaceTask(root.pendingLineNumber, editTaskField.text))
                             editTaskDialog.close();
+                    }
+                }
+            }
+        }
+    }
+
+    Popup {
+        id: taskReminderPopup
+        anchors.centerIn: Overlay.overlay
+        width: Math.min(Style.dp(460), root.width - Style.dp(32))
+        padding: Style.padBase()
+        modal: true
+        focus: true
+        closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutside
+
+        background: Rectangle {
+            color: theme.panel
+            border.color: theme.border
+            border.width: 1
+            radius: Math.min(8, theme.radius)
+        }
+
+        contentItem: ColumnLayout {
+            spacing: Style.padSM()
+
+            Text {
+                text: qsTr("Set Task Reminder")
+                color: theme.foreground
+                font.pixelSize: Style.fs(16)
+                font.bold: true
+            }
+
+            Flow {
+                Layout.fillWidth: true
+                spacing: Style.padXS()
+                Repeater {
+                    model: {
+                        var items = ["15m", "30m", "1h", "tomorrow 09:00"];
+                        if (root.taskRemDue !== "")
+                            items.push(root.taskRemDue + " 09:00");
+                        return items;
+                    }
+                    delegate: Chip {
+                        text: modelData
+                        active: taskRemTimeField.text.trim() === modelData
+                        MouseArea {
+                            anchors.fill: parent
+                            cursorShape: Qt.PointingHandCursor
+                            onClicked: taskRemTimeField.text = modelData
+                        }
+                    }
+                }
+            }
+
+            Field {
+                id: taskRemTimeField
+                Layout.fillWidth: true
+                placeholderText: qsTr("When? (15m, 14:30, tomorrow 9am, 2026-12-20 09:00)")
+                onAccepted: taskRemMsgField.forceActiveFocus()
+            }
+
+            Field {
+                id: taskRemMsgField
+                Layout.fillWidth: true
+                placeholderText: qsTr("Reminder message...")
+                onAccepted: setTaskRemBtn.clicked()
+            }
+
+            RowLayout {
+                Layout.fillWidth: true
+                Item { Layout.fillWidth: true }
+                FlatButton {
+                    text: qsTr("Cancel")
+                    onClicked: taskReminderPopup.close()
+                }
+                AccentButton {
+                    id: setTaskRemBtn
+                    text: qsTr("Set Reminder")
+                    onClicked: {
+                        if (reminders.addReminder(taskRemTimeField.text, taskRemMsgField.text))
+                            taskReminderPopup.close();
                     }
                 }
             }
