@@ -47,7 +47,7 @@ productivity-hub
 - **Routine Pomodoro:** Press `P` (or click **Pomodoro**) to pick any remaining routine task and start a focused work/break timer for it.
 
 ### 3. Tasks & Checklists (`3`)
-- **Tasks (`todo.txt`):** Add tasks with a **Priority** dropdown (`(A)`–`(F)` with priority coloring), a **Due** button & calendar picker (editable right from the task row), `+projects`, `@contexts`, and `rec:1w` recurrence.
+- **Tasks (`todo.txt`):** Add tasks with a **Priority** dropdown (`(A)`–`(F)` with priority coloring), a **Due** button & calendar picker (editable right from the task row), an optional **Remind** button with a **Due Time** picker, `+projects`, `@contexts`, and `rec:1w` recurrence.
 - **Filter & Archive:** Filter by Pending, Due Today, Overdue, or Completed, click project/context chips to narrow down, and archive finished tasks to keep your list clean.
 - **Checklists:** Create reusable checklist templates (like packing or release checklists), check items off, and export any unchecked items directly to your Tasks list.
 
@@ -56,8 +56,9 @@ productivity-hub
 - **Saved Presets:** Save your favorite timer durations for one-click reuse.
 
 ### 5. Reminders (`5`)
-- **Set & Forget:** Schedule reminders like `15m`, `2h`, or `14:30` (2:30 PM).
-- **Runs in the Background:** Reminders keep running even if you close the window, and pop up a desktop alert with **Snooze 10m** and **Dismiss** buttons.
+- **Flexible Scheduling & Pickers:** Schedule reminders with relative durations (`15m`, `2h`), clock times (`14:30`, `tomorrow 9am`), exact dates (`YYYY-MM-DD HH:mm`), recurring schedules (`daily 09:00`, `weekdays 18:00`, `every 1h`), or visual **Date** & **Time** pickers and one-click preset chips.
+- **Manage & Recover:** View exact fire times, extend (`+10m`) or **Edit** active reminders, add reminders directly from **Overview** (`+ Reminder`), and inspect or re-run **Recent & Missed** reminders after reboots.
+- **Runs in the Background:** Reminders keep running even if you close the window, and trigger desktop + in-app alerts with **Snooze 10m** and **Dismiss** buttons.
 
 ### 6. Settings (`6`)
 - **Data Folder & Appearance:** Choose where your notes, tasks, and routines are stored, adjust UI text zoom, and toggle **Always show Overview on startup**.

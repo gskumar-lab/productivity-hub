@@ -440,7 +440,7 @@ Cli::ParseResult Cli::handleArguments(const QStringList &rawArgs)
         return result;
     }
     if (cmd == QStringLiteral("-V") || cmd == QStringLiteral("--version") || cmd == QStringLiteral("version")) {
-        out() << "productivity-hub 0.4.0\n";
+        out() << "productivity-hub 0.5.0\n";
         out().flush();
         result.exitCode = 0;
         return result;

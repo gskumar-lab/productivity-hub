@@ -51,7 +51,7 @@ int main(int argc, char *argv[])
 
     QApplication app(argc, argv);
     app.setApplicationName(QStringLiteral("productivity-hub"));
-    app.setApplicationVersion(QStringLiteral("0.4.0"));
+    app.setApplicationVersion(QStringLiteral("0.5.0"));
     app.setDesktopFileName(QStringLiteral("productivity-hub"));
     const QIcon appIcon = QIcon::fromTheme(QStringLiteral("productivity-hub"),
                                            QIcon(QStringLiteral(":/icon.svg")));

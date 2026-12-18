@@ -1,5 +1,5 @@
 Name:           productivity-hub
-Version:        0.4.0
+Version:        0.5.0
 Release:        1%{?dist}
 Summary:        Unified keyboard-driven productivity hub
 
@@ -48,6 +48,9 @@ install -Dm644 pkgbuild/%{name}.svg %{buildroot}%{_datadir}/icons/hicolor/scalab
 %{_datadir}/icons/hicolor/scalable/apps/%{name}.svg
 
 %changelog
+* Fri Dec 18 2026 G S Kumar <gskumar25792@gmail.com> - 0.5.0-1
+- Enhanced Reminders (date+time, recurring schedules, presets, edit/+10m, history/recovery, in-app alert), TimePickerPopup, and optional Task reminders
+
 * Tue Dec 15 2026 G S Kumar <gskumar25792@gmail.com> - 0.4.0-1
 - Consistent Due buttons, priority coloring & dropdowns, dependency checker/installer, and UI polish
 
