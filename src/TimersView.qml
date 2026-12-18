@@ -331,7 +331,7 @@ Item {
 
                                     FlatButton {
                                         text: qsTr("Copy Laps")
-                                        implicitHeight: Style.dp(26)
+                                        implicitHeight: Style.dp(28)
                                         onClicked: timers.copyLaps(modelData.id)
                                     }
                                 }
@@ -430,14 +430,14 @@ Item {
 
                                 FlatButton {
                                     text: qsTr("Re-run")
-                                    implicitHeight: Style.dp(26)
+                                    implicitHeight: Style.dp(28)
                                     onClicked: timers.resetTimer(modelData.id)
                                 }
 
                                 FlatButton {
                                     text: qsTr("Remove")
                                     danger: true
-                                    implicitHeight: Style.dp(26)
+                                    implicitHeight: Style.dp(28)
                                     onClicked: timers.stopTimer(modelData.id)
                                 }
                             }

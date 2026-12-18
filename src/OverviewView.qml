@@ -700,13 +700,13 @@ Item {
                                             }
                                             FlatButton {
                                                 text: qsTr("+10m")
-                                                implicitHeight: Style.dp(24)
+                                                implicitHeight: Style.dp(28)
                                                 onClicked: reminders.extendReminder(modelData.id, 10)
                                             }
                                             FlatButton {
                                                 text: qsTr("Cancel")
                                                 danger: true
-                                                implicitHeight: Style.dp(24)
+                                                implicitHeight: Style.dp(28)
                                                 onClicked: reminders.cancelReminder(modelData.id)
                                             }
                                         }

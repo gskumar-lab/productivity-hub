@@ -7,6 +7,7 @@ Button {
 
     property bool danger: false
     property bool active: false
+    property bool subtle: false
 
     flat: true
     readonly property bool isIconOnly: control.text === "×" || control.text === "+"
@@ -39,9 +40,13 @@ Button {
         radius: Math.min(4, theme.radius)
         color: control.pressed ? (theme.isDark ? Qt.rgba(1, 1, 1, 0.12) : Qt.rgba(0, 0, 0, 0.10))
              : control.hovered ? (theme.isDark ? Qt.rgba(1, 1, 1, 0.06) : Qt.rgba(0, 0, 0, 0.05))
-             : "transparent"
-        border.width: control.visualFocus ? 2 : (control.active ? 1 : 0)
-        border.color: control.visualFocus ? theme.foreground : theme.accent
+             : (control.active ? Qt.rgba(theme.accent.r, theme.accent.g, theme.accent.b, 0.10)
+               : (!control.isIconOnly && !control.subtle ? theme.darkerBackground : "transparent"))
+        border.width: control.visualFocus ? 2
+                    : (control.active || (!control.isIconOnly && !control.subtle) ? 1 : 0)
+        border.color: control.visualFocus ? theme.foreground
+                    : control.active ? theme.accent
+                    : (control.danger && control.hovered ? theme.red : theme.border)
 
         Behavior on color {
             ColorAnimation { duration: 100 }

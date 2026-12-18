@@ -279,13 +279,13 @@ Item {
 
                             FlatButton {
                                 text: qsTr("+10m")
-                                implicitHeight: Style.dp(30)
+                                implicitHeight: Style.dp(28)
                                 onClicked: reminders.extendReminder(modelData.id, 10)
                             }
 
                             FlatButton {
                                 text: qsTr("Edit")
-                                implicitHeight: Style.dp(30)
+                                implicitHeight: Style.dp(28)
                                 onClicked: {
                                     root.editingId = modelData.id;
                                     editTimeField.text = (modelData.recurrence && modelData.recurrence !== "")
@@ -300,7 +300,7 @@ Item {
                             FlatButton {
                                 text: qsTr("Cancel")
                                 danger: true
-                                implicitHeight: Style.dp(30)
+                                implicitHeight: Style.dp(28)
                                 onClicked: {
                                     root.pendingCancelId = modelData.id;
                                     confirmCancelReminder.ask(
@@ -423,7 +423,7 @@ Item {
 
                             FlatButton {
                                 text: modelData.recurrence ? qsTr("Re-run (%1)").arg(modelData.recurrence) : qsTr("Re-run 10m")
-                                implicitHeight: Style.dp(26)
+                                implicitHeight: Style.dp(28)
                                 onClicked: reminders.rerunHistory(index)
                             }
                         }

@@ -7,7 +7,7 @@ Button {
 
     property bool active: false
 
-    implicitHeight: Style.dp(34)
+    implicitHeight: Style.dp(36)
     leftPadding: Style.dp(16)
     rightPadding: Style.dp(16)
     topPadding: 0
