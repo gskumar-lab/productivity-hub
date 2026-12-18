@@ -19,7 +19,7 @@ Item {
                                       || checklistsView.modalOpen
 
     function duePresetExpr(dueIso) {
-        if (!dueIso || dueIso === "")
+        if (!dueIso || !/^\d{4}-\d{2}-\d{2}$/.test(dueIso))
             return "";
         var now = new Date();
         var y = now.getFullYear();

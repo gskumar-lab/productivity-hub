@@ -482,6 +482,16 @@ bool RemindersModel::addReminder(const QString &timeExpr, const QString &message
     QString label;
     QString recurrence;
     if (!parseReminderTime(trimmedTime, &secs, &label, QDateTime::currentDateTime(), &recurrence) || secs <= 0) {
+        static const QRegularExpression isoCheck(QStringLiteral("^(\\d{4}-\\d{2}-\\d{2})(?:\\s+(.+))?$"));
+        const auto m = isoCheck.match(trimmedTime.toLower());
+        if (m.hasMatch()) {
+            const QDate d = QDate::fromString(m.captured(1), QStringLiteral("yyyy-MM-dd"));
+            const QTime t = m.captured(2).trimmed().isEmpty() ? QTime(9, 0) : parseClockString(m.captured(2));
+            if (d.isValid() && t.isValid() && QDateTime(d, t) <= QDateTime::currentDateTime()) {
+                emit errorOccurred(tr("Reminder time '%1' is in the past.").arg(trimmedTime));
+                return false;
+            }
+        }
         emit errorOccurred(tr("Invalid time format: '%1'").arg(trimmedTime));
         return false;
     }
