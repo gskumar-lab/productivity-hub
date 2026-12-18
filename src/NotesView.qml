@@ -295,12 +295,26 @@ Item {
                             }
                         }
 
-                        Text {
+                        ColumnLayout {
                             anchors.centerIn: parent
                             visible: notesModel.notes.length === 0
-                            text: qsTr("No Markdown notes found.")
-                            color: theme.muted
-                            font.pixelSize: Style.fs(13)
+                            spacing: Style.padSM()
+
+                            Text {
+                                Layout.alignment: Qt.AlignHCenter
+                                text: qsTr("No Markdown notes found.")
+                                color: theme.muted
+                                font.pixelSize: Style.fs(13)
+                            }
+                            FlatButton {
+                                Layout.alignment: Qt.AlignHCenter
+                                text: qsTr("+ New Note")
+                                onClicked: {
+                                    newNoteTitleField.text = "";
+                                    newNoteFolderField.text = "";
+                                    newNoteDialog.open();
+                                }
+                            }
                         }
                     }
                 }

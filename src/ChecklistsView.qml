@@ -232,15 +232,26 @@ Item {
                         }
                     }
 
-                    Text {
+                    ColumnLayout {
                         anchors.centerIn: parent
                         width: parent.width - Style.padMD() * 2
-                        wrapMode: Text.WordWrap
-                        horizontalAlignment: Text.AlignHCenter
                         visible: tasksModel.checklistTemplates.length === 0
-                        text: qsTr("No templates saved yet.")
-                        color: theme.muted
-                        font.pixelSize: Style.fs(12)
+                        spacing: Style.padXS()
+
+                        Text {
+                            Layout.fillWidth: true
+                            wrapMode: Text.WordWrap
+                            horizontalAlignment: Text.AlignHCenter
+                            text: qsTr("No templates saved yet.")
+                            color: theme.muted
+                            font.pixelSize: Style.fs(12)
+                        }
+                        FlatButton {
+                            Layout.alignment: Qt.AlignHCenter
+                            text: qsTr("+ New Template")
+                            implicitHeight: Style.dp(28)
+                            onClicked: newTemplateDialog.open()
+                        }
                     }
                 }
             }

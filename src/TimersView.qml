@@ -125,13 +125,18 @@ Item {
                         model: ["1m", "5m", "10m", "15m", "30m", "1h"]
                         delegate: Chip {
                             text: modelData
+                            focused: timerChipMouse.activeFocus
                             MouseArea {
+                                id: timerChipMouse
                                 anchors.fill: parent
                                 cursorShape: Qt.PointingHandCursor
+                                activeFocusOnTab: true
                                 onClicked: {
                                     timers.startCountdown(modelData, countdownLabelInput.text);
                                     countdownLabelInput.text = "";
                                 }
+                                Keys.onReturnPressed: clicked(null)
+                                Keys.onSpacePressed: clicked(null)
                             }
                         }
                     }

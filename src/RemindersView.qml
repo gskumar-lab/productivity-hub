@@ -174,13 +174,18 @@ Item {
                         delegate: Chip {
                             text: modelData.label
                             active: timeField.text.trim().toLowerCase() === modelData.expr
+                            focused: remPresetMouse.activeFocus
                             MouseArea {
+                                id: remPresetMouse
                                 anchors.fill: parent
                                 cursorShape: Qt.PointingHandCursor
+                                activeFocusOnTab: true
                                 onClicked: {
                                     timeField.text = modelData.expr;
                                     msgField.forceActiveFocus();
                                 }
+                                Keys.onReturnPressed: clicked(null)
+                                Keys.onSpacePressed: clicked(null)
                             }
                         }
                     }
@@ -301,12 +306,25 @@ Item {
                         }
                     }
 
-                    Text {
+                    ColumnLayout {
                         anchors.centerIn: parent
                         visible: reminders.activeReminders.length === 0
-                        text: qsTr("No active reminders running.")
-                        color: theme.muted
-                        font.pixelSize: Style.fs(14)
+                        spacing: Style.padSM()
+
+                        Text {
+                            Layout.alignment: Qt.AlignHCenter
+                            text: qsTr("No active reminders running.")
+                            color: theme.muted
+                            font.pixelSize: Style.fs(14)
+                        }
+                        FlatButton {
+                            Layout.alignment: Qt.AlignHCenter
+                            text: qsTr("+ Quick 15m Reminder")
+                            onClicked: {
+                                timeField.text = "15m";
+                                msgField.forceActiveFocus();
+                            }
+                        }
                     }
                 }
             }

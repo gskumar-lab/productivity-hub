@@ -337,19 +337,21 @@ ApplicationWindow {
 
                 RowLayout {
                     id: topBarRow
+                    readonly property bool compactNav: mainWindow.width < 1040
                     anchors.fill: parent
-                    anchors.leftMargin: Style.padLG()
-                    anchors.rightMargin: Style.padLG()
+                    anchors.leftMargin: compactNav ? Style.padMD() : Style.padLG()
+                    anchors.rightMargin: compactNav ? Style.padMD() : Style.padLG()
                     anchors.topMargin: Style.padSM()
                     anchors.bottomMargin: Style.padSM()
-                    spacing: Style.padSM()
+                    spacing: compactNav ? Style.padXS() : Style.padSM()
 
                     Text {
+                        visible: mainWindow.width >= 940
                         text: qsTr("Productivity Hub")
                         color: theme.foreground
                         font.pixelSize: Style.fs(16)
                         font.bold: true
-                        Layout.rightMargin: Style.padSM()
+                        Layout.rightMargin: topBarRow.compactNav ? Style.padXS() : Style.padSM()
                     }
 
                     Flow {
@@ -357,8 +359,8 @@ ApplicationWindow {
                         spacing: Style.padXS()
 
                         ChoiceButton {
-                            leftPadding: Style.dp(12)
-                            rightPadding: Style.dp(12)
+                            leftPadding: topBarRow.compactNav ? Style.dp(8) : Style.dp(12)
+                            rightPadding: topBarRow.compactNav ? Style.dp(8) : Style.dp(12)
                             text: qsTr("0 Overview")
                             active: mainWindow.overviewOpen
                             onClicked: mainWindow.overviewOpen = true
@@ -375,8 +377,8 @@ ApplicationWindow {
                             ]
 
                             delegate: ChoiceButton {
-                                leftPadding: Style.dp(12)
-                                rightPadding: Style.dp(12)
+                                leftPadding: topBarRow.compactNav ? Style.dp(8) : Style.dp(12)
+                                rightPadding: topBarRow.compactNav ? Style.dp(8) : Style.dp(12)
                                 text: modelData
                                 active: !mainWindow.overviewOpen && mainWindow.currentTab === index
                                 onClicked: mainWindow.switchTab(index)
