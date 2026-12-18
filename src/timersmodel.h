@@ -81,7 +81,7 @@ private:
 
     void startTicking();
     void onTick();
-    void updateStatusFiles();
+    void updateStatusFiles(bool writeStateFile = true);
     void clearStatusFiles();
     void ensureDefaultPresets();
     bool savePresets(QString *err = nullptr);

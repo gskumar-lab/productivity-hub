@@ -411,6 +411,7 @@ void TimersModel::onTick()
 
     bool changed = false;
     bool anyActive = false;
+    bool stateTransition = false;
 
     for (TimerEntry &t : m_timers) {
         if (t.finished || t.paused) {
@@ -435,6 +436,7 @@ void TimersModel::onTick()
         t.currentSecs = qMax(0, t.currentSecs - delta);
 
         if (t.currentSecs <= 0) {
+            stateTransition = true;
             Notifier::playSound();
             if (t.kind == QStringLiteral("pomodoro")) {
                 if (t.phase == QStringLiteral("work")) {
@@ -475,12 +477,12 @@ void TimersModel::onTick()
     if (!anyActive)
         m_tickTimer.stop();
     if (changed || !anyActive)
-        updateStatusFiles();
+        updateStatusFiles(stateTransition || !anyActive);
     if (changed)
         emit timersChanged();
 }
 
-void TimersModel::updateStatusFiles()
+void TimersModel::updateStatusFiles(bool writeStateFile)
 {
     QString statusLine;
     for (const TimerEntry &t : m_timers) {
@@ -500,7 +502,7 @@ void TimersModel::updateStatusFiles()
 
     const QByteArray data = statusLine.toUtf8() + '\n';
     CorePaths::writeFileAtomically(CorePaths::tmpTimerStatusFile(), data);
-    if (m_paths)
+    if (writeStateFile && m_paths)
         CorePaths::writeFileAtomically(m_paths->timerStatusFile(), data);
 }
 
