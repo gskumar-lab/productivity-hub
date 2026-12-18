@@ -90,25 +90,31 @@ bool HubBackend::toggleMasterCron()
     return true;
 }
 
-void HubBackend::runMasterCheck(bool interactiveActions)
+void HubBackend::runMasterCheck(bool /*interactiveActions*/)
 {
     if (m_paths)
         m_paths->logEvent(QStringLiteral("productivity-hub: Dispatching master notifications."));
 
+    // Always dispatch non-blocking in master check so multiple alerts appear together.
+    int sent = 0;
     if (m_tasks) {
-        m_tasks->notifyReminders(QStringLiteral("overdue"), interactiveActions);
-        m_tasks->notifyReminders(QStringLiteral("today"), interactiveActions);
+        if (m_tasks->notifyReminders(QStringLiteral("overdue"), false))
+            ++sent;
+        if (m_tasks->notifyReminders(QStringLiteral("today"), false))
+            ++sent;
     }
-    if (m_routine)
-        m_routine->notifyIfRemaining(interactiveActions);
-    if (m_reminders)
-        m_reminders->notifySummary(interactiveActions);
+    if (m_routine && m_routine->notifyIfRemaining(false))
+        ++sent;
+    if (m_reminders && m_reminders->notifySummary(false))
+        ++sent;
 
     if (m_gitSync && m_paths && m_paths->autosyncEnabled()) {
         m_paths->logEvent(QStringLiteral("productivity-hub: Initiating background autosync."));
         m_gitSync->autoSync();
     }
-    emit notice(tr("Master notification check completed."));
+    emit notice(sent > 0
+                    ? tr("Sent %1 master notification(s).").arg(sent)
+                    : tr("Master check complete: no pending alerts."));
 }
 
 QString HubBackend::readTail(const QString &path, int maxBytes)

@@ -36,11 +36,28 @@ Notifier::Notifier(QObject *parent)
 
 void Notifier::ensureSessionEnv()
 {
-    if (qEnvironmentVariableIsEmpty("WAYLAND_DISPLAY") && qEnvironmentVariableIsEmpty("DISPLAY"))
-        qputenv("WAYLAND_DISPLAY", "wayland-1");
+    const QString runtimeDirDefault =
+        QStringLiteral("/run/user/%1").arg(static_cast<qulonglong>(::getuid()));
+    if (qEnvironmentVariableIsEmpty("XDG_RUNTIME_DIR") && QFileInfo::exists(runtimeDirDefault))
+        qputenv("XDG_RUNTIME_DIR", runtimeDirDefault.toUtf8());
+
+    const QString runtimeDir = qEnvironmentVariable("XDG_RUNTIME_DIR", runtimeDirDefault);
+
+    if (qEnvironmentVariableIsEmpty("WAYLAND_DISPLAY") && qEnvironmentVariableIsEmpty("DISPLAY")) {
+        const QDir rtDir(runtimeDir);
+        const QStringList sockets =
+            rtDir.entryList({QStringLiteral("wayland-*")}, QDir::System | QDir::Files, QDir::Name);
+        QString chosen;
+        for (const QString &sock : sockets) {
+            if (!sock.endsWith(QStringLiteral(".lock"))) {
+                chosen = sock;
+                break;
+            }
+        }
+        qputenv("WAYLAND_DISPLAY", (chosen.isEmpty() ? QStringLiteral("wayland-0") : chosen).toUtf8());
+    }
     if (qEnvironmentVariableIsEmpty("DBUS_SESSION_BUS_ADDRESS")) {
-        const QByteArray addr =
-            QStringLiteral("unix:path=/run/user/%1/bus").arg(static_cast<qulonglong>(::getuid())).toUtf8();
+        const QByteArray addr = QStringLiteral("unix:path=%1/bus").arg(runtimeDir).toUtf8();
         qputenv("DBUS_SESSION_BUS_ADDRESS", addr);
     }
 }
