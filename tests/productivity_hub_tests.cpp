@@ -306,6 +306,28 @@ private slots:
         QVERIFY(!QFileInfo::exists(paths.timerStatusFile()));
         QVERIFY(timers.deletePreset(QStringLiteral("Deep Work")));
         QCOMPARE(timers.presets().size(), 3);
+
+        // Pomodoro skip + reset phase recovery, extendTimer, and clearFinished
+        const int pomoId = timers.startPomodoro(QStringLiteral("25m"), QStringLiteral("5m"));
+        QVERIFY(pomoId > 0);
+        timers.skipTimer(pomoId);
+        QCOMPARE(timers.activeTimers().first().toMap().value(QStringLiteral("phase")).toString(),
+                 QStringLiteral("await_break"));
+        timers.resetTimer(pomoId);
+        QCOMPARE(timers.activeTimers().first().toMap().value(QStringLiteral("phase")).toString(),
+                 QStringLiteral("work"));
+        QCOMPARE(timers.activeTimers().first().toMap().value(QStringLiteral("currentSecs")).toInt(), 1500);
+        timers.extendTimer(pomoId, 60);
+        QCOMPARE(timers.activeTimers().first().toMap().value(QStringLiteral("currentSecs")).toInt(), 1560);
+        timers.stopTimer(pomoId);
+
+        const int cdId = timers.startCountdown(QStringLiteral("1m"), QStringLiteral("Short"));
+        QVERIFY(cdId > 0);
+        timers.skipTimer(cdId);
+        QVERIFY(timers.hasFinished());
+        timers.clearFinished();
+        QCOMPARE(timers.activeTimers().size(), 0);
+        QVERIFY(!timers.hasFinished());
     }
 
     void nativeTasksTodoTxtAndChecklists()

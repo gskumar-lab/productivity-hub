@@ -3,6 +3,7 @@
 #include "gitsync.h"
 #include "notifier.h"
 
+#include <QDateTime>
 #include <QFile>
 #include <QFileInfo>
 #include <QRegularExpression>
@@ -128,6 +129,30 @@ bool TimersModel::hasRunning() const
     return false;
 }
 
+bool TimersModel::hasFinished() const
+{
+    for (const TimerEntry &t : m_timers) {
+        if (t.finished)
+            return true;
+    }
+    return false;
+}
+
+void TimersModel::setAutoAdvancePomodoro(bool autoAdvance)
+{
+    if (m_autoAdvancePomodoro == autoAdvance)
+        return;
+    m_autoAdvancePomodoro = autoAdvance;
+    emit autoAdvanceChanged();
+}
+
+void TimersModel::startTicking()
+{
+    m_lastTickEpoch = QDateTime::currentSecsSinceEpoch();
+    if (!m_tickTimer.isActive())
+        m_tickTimer.start();
+}
+
 int TimersModel::findIndex(int id) const
 {
     for (int i = 0; i < m_timers.size(); ++i) {
@@ -162,8 +187,7 @@ int TimersModel::startCountdownSecs(int secs, const QString &label)
     entry.totalSecs = secs;
     entry.currentSecs = secs;
     m_timers.prepend(entry);
-    if (!m_tickTimer.isActive())
-        m_tickTimer.start();
+    startTicking();
     updateStatusFiles();
     emit timersChanged();
     if (m_paths)
@@ -180,8 +204,7 @@ int TimersModel::startStopwatch(const QString &label)
     entry.totalSecs = 0;
     entry.currentSecs = 0;
     m_timers.prepend(entry);
-    if (!m_tickTimer.isActive())
-        m_tickTimer.start();
+    startTicking();
     updateStatusFiles();
     emit timersChanged();
     if (m_paths)
@@ -217,8 +240,7 @@ int TimersModel::startPomodoroSecs(int workSecs, int breakSecs)
     entry.totalSecs = workSecs;
     entry.currentSecs = workSecs;
     m_timers.prepend(entry);
-    if (!m_tickTimer.isActive())
-        m_tickTimer.start();
+    startTicking();
     updateStatusFiles();
     emit timersChanged();
     if (m_paths)
@@ -281,11 +303,21 @@ void TimersModel::resetTimer(int id)
     if (t.kind == QStringLiteral("stopwatch")) {
         t.currentSecs = 0;
         t.laps.clear();
+    } else if (t.kind == QStringLiteral("pomodoro")) {
+        if (t.phase == QStringLiteral("await_break")) {
+            t.phase = QStringLiteral("work");
+            t.label = tr("Pomodoro (Cycle %1)").arg(t.cycle);
+            t.totalSecs = t.workSecs;
+        } else if (t.phase == QStringLiteral("await_work")) {
+            t.phase = QStringLiteral("break");
+            t.label = tr("Short Break (Cycle %1)").arg(t.cycle);
+            t.totalSecs = t.breakSecs;
+        }
+        t.currentSecs = t.totalSecs;
     } else {
         t.currentSecs = t.totalSecs;
     }
-    if (!m_tickTimer.isActive())
-        m_tickTimer.start();
+    startTicking();
     updateStatusFiles();
     emit timersChanged();
 }
@@ -296,6 +328,39 @@ void TimersModel::stopTimer(int id)
     if (idx < 0)
         return;
     m_timers.removeAt(idx);
+    if (m_timers.isEmpty())
+        m_tickTimer.stop();
+    updateStatusFiles();
+    emit timersChanged();
+}
+
+void TimersModel::extendTimer(int id, int seconds)
+{
+    const int idx = findIndex(id);
+    if (idx < 0 || seconds <= 0)
+        return;
+    TimerEntry &t = m_timers[idx];
+    if (t.kind == QStringLiteral("stopwatch"))
+        return;
+    t.finished = false;
+    t.currentSecs += seconds;
+    t.totalSecs += seconds;
+    startTicking();
+    updateStatusFiles();
+    emit timersChanged();
+}
+
+void TimersModel::clearFinished()
+{
+    bool removed = false;
+    for (int i = m_timers.size() - 1; i >= 0; --i) {
+        if (m_timers.at(i).finished) {
+            m_timers.removeAt(i);
+            removed = true;
+        }
+    }
+    if (!removed)
+        return;
     if (m_timers.isEmpty())
         m_tickTimer.stop();
     updateStatusFiles();
@@ -331,14 +396,19 @@ void TimersModel::advancePomodoro(int id)
         t.currentSecs = t.workSecs;
         t.paused = false;
     }
-    if (!m_tickTimer.isActive())
-        m_tickTimer.start();
+    startTicking();
     updateStatusFiles();
     emit timersChanged();
 }
 
 void TimersModel::onTick()
 {
+    const qint64 nowEpoch = QDateTime::currentSecsSinceEpoch();
+    const int delta = (m_lastTickEpoch > 0)
+                          ? static_cast<int>(qBound(qint64(1), nowEpoch - m_lastTickEpoch, qint64(86400)))
+                          : 1;
+    m_lastTickEpoch = nowEpoch;
+
     bool changed = false;
     bool anyActive = false;
 
@@ -358,12 +428,11 @@ void TimersModel::onTick()
         changed = true;
 
         if (t.kind == QStringLiteral("stopwatch")) {
-            t.currentSecs += 1;
+            t.currentSecs += delta;
             continue;
         }
 
-        if (t.currentSecs > 0)
-            t.currentSecs -= 1;
+        t.currentSecs = qMax(0, t.currentSecs - delta);
 
         if (t.currentSecs <= 0) {
             Notifier::playSound();
@@ -372,12 +441,27 @@ void TimersModel::onTick()
                     Notifier::send(tr("Timer Complete"),
                                    tr("Pomodoro Cycle %1 work finished!").arg(t.cycle),
                                    QStringLiteral("critical"), 0, QStringLiteral("alarm-timer"));
-                    t.phase = QStringLiteral("await_break");
+                    if (m_autoAdvancePomodoro) {
+                        t.phase = QStringLiteral("break");
+                        t.label = tr("Short Break (Cycle %1)").arg(t.cycle);
+                        t.totalSecs = t.breakSecs;
+                        t.currentSecs = t.breakSecs;
+                    } else {
+                        t.phase = QStringLiteral("await_break");
+                    }
                 } else {
                     Notifier::send(tr("Timer Complete"),
                                    tr("Break (Cycle %1) finished!").arg(t.cycle),
                                    QStringLiteral("critical"), 0, QStringLiteral("alarm-timer"));
-                    t.phase = QStringLiteral("await_work");
+                    if (m_autoAdvancePomodoro) {
+                        t.cycle += 1;
+                        t.phase = QStringLiteral("work");
+                        t.label = tr("Pomodoro (Cycle %1)").arg(t.cycle);
+                        t.totalSecs = t.workSecs;
+                        t.currentSecs = t.workSecs;
+                    } else {
+                        t.phase = QStringLiteral("await_work");
+                    }
                 }
             } else {
                 t.finished = true;

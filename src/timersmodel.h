@@ -18,6 +18,8 @@ class TimersModel : public QObject {
     Q_PROPERTY(QVariantList activeTimers READ activeTimers NOTIFY timersChanged)
     Q_PROPERTY(QVariantList presets READ presets NOTIFY presetsChanged)
     Q_PROPERTY(bool hasRunning READ hasRunning NOTIFY timersChanged)
+    Q_PROPERTY(bool hasFinished READ hasFinished NOTIFY timersChanged)
+    Q_PROPERTY(bool autoAdvancePomodoro READ autoAdvancePomodoro WRITE setAutoAdvancePomodoro NOTIFY autoAdvanceChanged)
 
 public:
     explicit TimersModel(CorePaths *paths, GitSync *gitSync = nullptr, QObject *parent = nullptr);
@@ -26,6 +28,9 @@ public:
     QVariantList activeTimers() const;
     QVariantList presets() const { return m_presets; }
     bool hasRunning() const;
+    bool hasFinished() const;
+    bool autoAdvancePomodoro() const { return m_autoAdvancePomodoro; }
+    void setAutoAdvancePomodoro(bool autoAdvance);
 
     Q_INVOKABLE int startCountdown(const QString &durationExpr, const QString &label = {});
     Q_INVOKABLE int startCountdownSecs(int secs, const QString &label = {});
@@ -39,6 +44,8 @@ public:
     Q_INVOKABLE void skipTimer(int id);
     Q_INVOKABLE void resetTimer(int id);
     Q_INVOKABLE void stopTimer(int id);
+    Q_INVOKABLE void extendTimer(int id, int seconds);
+    Q_INVOKABLE void clearFinished();
     Q_INVOKABLE void lapStopwatch(int id);
     Q_INVOKABLE void advancePomodoro(int id);
 
@@ -52,6 +59,7 @@ public:
 signals:
     void timersChanged();
     void presetsChanged();
+    void autoAdvanceChanged();
     void errorOccurred(const QString &message);
     void notice(const QString &message);
 
@@ -71,6 +79,7 @@ private:
         QStringList laps;
     };
 
+    void startTicking();
     void onTick();
     void updateStatusFiles();
     void clearStatusFiles();
@@ -85,4 +94,6 @@ private:
     QList<TimerEntry> m_timers;
     QVariantList m_presets;
     int m_nextId = 1;
+    qint64 m_lastTickEpoch = 0;
+    bool m_autoAdvancePomodoro = false;
 };
