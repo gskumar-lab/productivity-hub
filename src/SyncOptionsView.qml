@@ -451,11 +451,35 @@ Item {
                                 text: qsTr("Run Master Check")
                                 onClicked: hub.runMasterCheck(false)
                             }
+                            FlatButton {
+                                text: qsTr("Test Notification")
+                                onClicked: hub.sendTestNotification()
+                            }
+                            ChoiceButton {
+                                implicitHeight: Style.dp(36)
+                                text: settings.soundEnabled ? qsTr("Sound: ON") : qsTr("Sound: Muted")
+                                active: settings.soundEnabled
+                                onClicked: settings.soundEnabled = !settings.soundEnabled
+                            }
+                            ThemedComboBox {
+                                id: cronSchedCombo
+                                Layout.preferredWidth: Style.dp(120)
+                                implicitHeight: Style.dp(36)
+                                enabled: !hub.masterCronEnabled
+                                textRole: "label"
+                                valueRole: "value"
+                                model: [
+                                    { value: "4h", label: qsTr("Every 4h") },
+                                    { value: "2h", label: qsTr("Every 2h") },
+                                    { value: "1h", label: qsTr("Hourly") },
+                                    { value: "daily", label: qsTr("Daily 09:00") }
+                                ]
+                            }
                             ChoiceButton {
                                 implicitHeight: Style.dp(36)
                                 text: hub.masterCronEnabled ? qsTr("Master Cron: ON") : qsTr("Master Cron: OFF")
                                 active: hub.masterCronEnabled
-                                onClicked: hub.toggleMasterCron()
+                                onClicked: hub.toggleMasterCron(cronSchedCombo.currentValue)
                             }
                         }
                     }

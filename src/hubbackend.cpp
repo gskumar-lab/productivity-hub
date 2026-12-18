@@ -71,11 +71,24 @@ bool HubBackend::applyDataFolder(const QString &path)
     return true;
 }
 
-bool HubBackend::toggleMasterCron()
+bool HubBackend::toggleMasterCron(const QString &schedule)
 {
+    QString cronExpr = QStringLiteral("0 */4 * * *");
+    QString schedLabel = tr("every 4 hrs");
+    if (schedule == QStringLiteral("1h")) {
+        cronExpr = QStringLiteral("0 * * * *");
+        schedLabel = tr("hourly");
+    } else if (schedule == QStringLiteral("2h")) {
+        cronExpr = QStringLiteral("0 */2 * * *");
+        schedLabel = tr("every 2 hrs");
+    } else if (schedule == QStringLiteral("daily")) {
+        cronExpr = QStringLiteral("0 9 * * *");
+        schedLabel = tr("daily at 09:00");
+    }
+
     const QString exe = QCoreApplication::applicationFilePath();
     const QString cronLine =
-        QStringLiteral("0 */4 * * * \"%1\" --notify --run %2").arg(exe, Notifier::kMasterCronTag);
+        QStringLiteral("%1 \"%2\" --notify --run %3").arg(cronExpr, exe, Notifier::kMasterCronTag);
     bool enabledNow = false;
     QString err;
     if (!Notifier::toggleCron(Notifier::kMasterCronTag, cronLine, &enabledNow, &err)) {
@@ -83,11 +96,27 @@ bool HubBackend::toggleMasterCron()
         return false;
     }
     emit cronChanged();
-    const QString msg = enabledNow ? tr("Master reminders enabled (every 4 hrs).")
+    const QString msg = enabledNow ? tr("Master reminders enabled (%1).").arg(schedLabel)
                                    : tr("Master reminders disabled.");
     Notifier::send(tr("Master Reminders"), msg, QStringLiteral("normal"), 3000);
     emit notice(msg);
+    if (m_paths)
+        m_paths->logEvent(msg);
     return true;
+}
+
+void HubBackend::sendTestNotification()
+{
+    Notifier::playSound();
+    const bool ok = Notifier::send(
+        tr("Test Notification"),
+        tr("Productivity Hub desktop notifications are working!"),
+        QStringLiteral("normal"),
+        3000);
+    if (ok)
+        emit notice(tr("Test notification sent."));
+    else
+        emit errorOccurred(tr("Failed to send desktop notification (check notify-send / D-Bus)."));
 }
 
 void HubBackend::runMasterCheck(bool /*interactiveActions*/)

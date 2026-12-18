@@ -33,8 +33,9 @@ public:
 
     Q_INVOKABLE void browseDataFolder();
     Q_INVOKABLE bool applyDataFolder(const QString &path);
-    Q_INVOKABLE bool toggleMasterCron();
+    Q_INVOKABLE bool toggleMasterCron(const QString &schedule = QStringLiteral("4h"));
     Q_INVOKABLE void runMasterCheck(bool interactiveActions = false);
+    Q_INVOKABLE void sendTestNotification();
     Q_INVOKABLE void refreshLogs();
     Q_INVOKABLE void refreshDependencies();
     Q_INVOKABLE bool installDependencies();
