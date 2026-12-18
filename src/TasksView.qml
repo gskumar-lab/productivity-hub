@@ -18,17 +18,28 @@ Item {
                                       || taskReminderPopup.visible || addRemindPopup.visible
                                       || checklistsView.modalOpen
 
-    function defaultReminderForDue(dueIso) {
-        if (dueIso && dueIso !== "") {
-            var today = new Date();
-            var y = today.getFullYear();
-            var m = ("0" + (today.getMonth() + 1)).slice(-2);
-            var d = ("0" + today.getDate()).slice(-2);
-            var todayIso = y + "-" + m + "-" + d;
-            if (dueIso > todayIso)
+    function duePresetExpr(dueIso) {
+        if (!dueIso || dueIso === "")
+            return "";
+        var now = new Date();
+        var y = now.getFullYear();
+        var m = ("0" + (now.getMonth() + 1)).slice(-2);
+        var d = ("0" + now.getDate()).slice(-2);
+        var todayIso = y + "-" + m + "-" + d;
+        if (dueIso > todayIso)
+            return dueIso + " 09:00";
+        if (dueIso === todayIso) {
+            if (now.getHours() < 9)
                 return dueIso + " 09:00";
+            if (now.getHours() < 23)
+                return dueIso + " " + ("0" + (now.getHours() + 1)).slice(-2) + ":00";
         }
-        return "1h";
+        return "";
+    }
+
+    function defaultReminderForDue(dueIso) {
+        var preset = duePresetExpr(dueIso);
+        return preset !== "" ? preset : "1h";
     }
 
     function priorityColor(prio) {
@@ -268,8 +279,9 @@ Item {
                                     Repeater {
                                         model: {
                                             var items = ["15m", "30m", "1h", "tomorrow 09:00"];
-                                            if (root.quickDueDate !== "")
-                                                items.push(root.quickDueDate + " 09:00");
+                                            var dueExpr = root.duePresetExpr(root.quickDueDate);
+                                            if (dueExpr !== "")
+                                                items.push(dueExpr);
                                             return items;
                                         }
                                         delegate: Chip {
@@ -722,8 +734,9 @@ Item {
                 Repeater {
                     model: {
                         var items = ["15m", "30m", "1h", "tomorrow 09:00"];
-                        if (root.taskRemDue !== "")
-                            items.push(root.taskRemDue + " 09:00");
+                        var dueExpr = root.duePresetExpr(root.taskRemDue);
+                        if (dueExpr !== "")
+                            items.push(dueExpr);
                         return items;
                     }
                     delegate: Chip {
