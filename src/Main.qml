@@ -51,7 +51,7 @@ ApplicationWindow {
         return item instanceof TextInput || item instanceof TextEdit;
     }
     readonly property bool modalDialogOpen: helpVisible || confirmDialog.visible
-                                          || quickNotePopup.visible
+                                          || quickNotePopup.visible || reminderAlertPopup.visible
                                           || routineView.modalOpen || tasksView.modalOpen
                                           || notesView.modalOpen || timersView.modalOpen
                                           || remindersView.modalOpen
@@ -142,6 +142,10 @@ ApplicationWindow {
         target: reminders
         function onNotice(msg) { toast.show(msg, 2500, false); }
         function onErrorOccurred(msg) { toast.show(msg, 4000, true); }
+        function onReminderFired(msg) {
+            reminderAlertMsg.text = msg;
+            reminderAlertPopup.open();
+        }
     }
 
     Connections {
@@ -535,6 +539,58 @@ ApplicationWindow {
 
         QuickNoteDialog {
             id: quickNotePopup
+        }
+
+        Popup {
+            id: reminderAlertPopup
+            anchors.centerIn: Overlay.overlay
+            width: Math.min(Style.dp(420), mainWindow.width - Style.dp(32))
+            padding: Style.padBase()
+            modal: true
+            focus: true
+            closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutside
+
+            background: Rectangle {
+                color: theme.panel
+                border.color: theme.accent
+                border.width: 2
+                radius: Math.min(8, theme.radius)
+            }
+
+            contentItem: ColumnLayout {
+                spacing: Style.padSM()
+
+                Text {
+                    text: qsTr("Reminder")
+                    color: theme.accent
+                    font.pixelSize: Style.fs(16)
+                    font.bold: true
+                }
+
+                Text {
+                    id: reminderAlertMsg
+                    Layout.fillWidth: true
+                    color: theme.foreground
+                    font.pixelSize: Style.fs(14)
+                    wrapMode: Text.WordWrap
+                }
+
+                RowLayout {
+                    Layout.fillWidth: true
+                    Item { Layout.fillWidth: true }
+                    FlatButton {
+                        text: qsTr("Snooze 10m")
+                        onClicked: {
+                            reminders.addReminder("10m", reminderAlertMsg.text);
+                            reminderAlertPopup.close();
+                        }
+                    }
+                    AccentButton {
+                        text: qsTr("Dismiss")
+                        onClicked: reminderAlertPopup.close()
+                    }
+                }
+            }
         }
     }
 }

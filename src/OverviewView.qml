@@ -574,11 +574,13 @@ Item {
 
                         // Active Reminders Card
                         Rectangle {
+                            id: overviewRemCard
+                            property bool quickAddOpen: false
                             Layout.fillWidth: true
                             implicitHeight: remCardCol.implicitHeight + Style.padBase() * 2
                             color: theme.cardBackground
                             radius: Math.min(8, theme.radius)
-                            border.color: theme.border
+                            border.color: reminders.missedCount > 0 ? theme.red : theme.border
                             border.width: 1
 
                             ColumnLayout {
@@ -590,16 +592,58 @@ Item {
                                 RowLayout {
                                     Layout.fillWidth: true
                                     Text {
-                                        text: qsTr("Reminders (%1)").arg(reminders.activeReminders.length)
-                                        color: theme.foreground
+                                        text: reminders.missedCount > 0
+                                              ? qsTr("Reminders (%1 · %2 missed)").arg(reminders.activeReminders.length).arg(reminders.missedCount)
+                                              : qsTr("Reminders (%1)").arg(reminders.activeReminders.length)
+                                        color: reminders.missedCount > 0 ? theme.red : theme.foreground
                                         font.pixelSize: Style.fs(15)
                                         font.bold: true
                                         Layout.fillWidth: true
                                     }
                                     FlatButton {
+                                        text: overviewRemCard.quickAddOpen ? qsTr("Close") : qsTr("+ Reminder")
+                                        implicitHeight: Style.dp(28)
+                                        onClicked: {
+                                            overviewRemCard.quickAddOpen = !overviewRemCard.quickAddOpen;
+                                            if (overviewRemCard.quickAddOpen)
+                                                ovRemTime.forceActiveFocus();
+                                        }
+                                    }
+                                    FlatButton {
                                         text: qsTr("Open Reminders →")
                                         implicitHeight: Style.dp(28)
                                         onClicked: root.openTab(4)
+                                    }
+                                }
+
+                                RowLayout {
+                                    Layout.fillWidth: true
+                                    visible: overviewRemCard.quickAddOpen
+                                    spacing: Style.padXS()
+
+                                    Field {
+                                        id: ovRemTime
+                                        Layout.preferredWidth: Style.dp(110)
+                                        placeholderText: qsTr("15m / 14:30")
+                                        onAccepted: ovRemMsg.forceActiveFocus()
+                                    }
+                                    Field {
+                                        id: ovRemMsg
+                                        Layout.fillWidth: true
+                                        placeholderText: qsTr("Remind me to...")
+                                        onAccepted: ovRemSetBtn.clicked()
+                                    }
+                                    AccentButton {
+                                        id: ovRemSetBtn
+                                        text: qsTr("Set")
+                                        implicitHeight: Style.dp(34)
+                                        onClicked: {
+                                            if (reminders.addReminder(ovRemTime.text, ovRemMsg.text)) {
+                                                ovRemTime.text = "";
+                                                ovRemMsg.text = "";
+                                                overviewRemCard.quickAddOpen = false;
+                                            }
+                                        }
                                     }
                                 }
 
@@ -628,12 +672,27 @@ Item {
                                                 font.pixelSize: Style.fs(12)
                                                 font.bold: true
                                             }
+                                            Chip {
+                                                text: modelData.fireAtText || ""
+                                                visible: (modelData.fireAtText || "") !== ""
+                                            }
                                             Text {
                                                 Layout.fillWidth: true
                                                 text: modelData.message
                                                 color: theme.foreground
                                                 font.pixelSize: Style.fs(13)
                                                 elide: Text.ElideRight
+                                            }
+                                            FlatButton {
+                                                text: qsTr("+10m")
+                                                implicitHeight: Style.dp(24)
+                                                onClicked: reminders.extendReminder(modelData.id, 10)
+                                            }
+                                            FlatButton {
+                                                text: qsTr("Cancel")
+                                                danger: true
+                                                implicitHeight: Style.dp(24)
+                                                onClicked: reminders.cancelReminder(modelData.id)
                                             }
                                         }
                                     }
