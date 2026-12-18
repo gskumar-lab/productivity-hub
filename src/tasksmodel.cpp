@@ -278,11 +278,6 @@ void TasksModel::rearmWatcher()
     }
 }
 
-void TasksModel::triggerSync()
-{
-    // Sync runs on app startup, close, and optional interval instead of per-edit.
-}
-
 void TasksModel::reload()
 {
     if (!m_paths)
@@ -539,7 +534,6 @@ bool TasksModel::addTask(const QString &rawText, const QString &priority, const 
     }
 
     reload();
-    triggerSync();
     emit notice(tr("Task added."));
     return true;
 }
@@ -569,7 +563,6 @@ bool TasksModel::replaceTask(int lineNumber, const QString &newRawText)
         return false;
     }
     reload();
-    triggerSync();
     emit notice(tr("Task updated."));
     return true;
 }
@@ -580,27 +573,6 @@ bool TasksModel::appendTask(int lineNumber, const QString &suffix)
     if (lineNumber < 1 || lineNumber > lines.size() || suffix.trimmed().isEmpty())
         return false;
     return replaceTask(lineNumber, lines.at(lineNumber - 1) + QLatin1Char(' ') + suffix.trimmed());
-}
-
-bool TasksModel::prependTask(int lineNumber, const QString &prefix)
-{
-    QStringList lines = readTodoLines();
-    if (lineNumber < 1 || lineNumber > lines.size() || prefix.trimmed().isEmpty())
-        return false;
-    const TodoItem item = parseLine(lines.at(lineNumber - 1), lineNumber);
-    QString head;
-    QString rest = lines.at(lineNumber - 1);
-    if (item.done)
-        return false;
-    if (!item.priority.isEmpty()) {
-        head += QStringLiteral("(%1) ").arg(item.priority);
-        rest = rest.mid(head.size());
-    }
-    if (!item.created.isEmpty() && rest.startsWith(item.created + QLatin1Char(' '))) {
-        head += item.created + QLatin1Char(' ');
-        rest = rest.mid(item.created.size() + 1);
-    }
-    return replaceTask(lineNumber, head + prefix.trimmed() + QLatin1Char(' ') + rest);
 }
 
 bool TasksModel::setPriority(int lineNumber, const QString &priority)
@@ -683,7 +655,6 @@ bool TasksModel::toggleDone(int lineNumber)
         return false;
     }
     reload();
-    triggerSync();
     return true;
 }
 
@@ -709,7 +680,6 @@ bool TasksModel::deleteTask(int lineNumber)
         return false;
     }
     reload();
-    triggerSync();
     emit notice(tr("Task deleted."));
     return true;
 }
@@ -731,11 +701,9 @@ int TasksModel::archiveCompleted()
         return 0;
 
     QString err;
-    for (const QString &a : archived) {
-        if (!CorePaths::appendLine(m_paths->doneFile(), a, &err)) {
-            emit errorOccurred(err);
-            return 0;
-        }
+    if (!CorePaths::appendLine(m_paths->doneFile(), archived.join(QLatin1Char('\n')), &err)) {
+        emit errorOccurred(err);
+        return 0;
     }
 
     if (!saveLines(remaining, &err)) {
@@ -743,7 +711,6 @@ int TasksModel::archiveCompleted()
         return 0;
     }
     reload();
-    triggerSync();
     emit notice(tr("Archived %n completed tasks.", "", archived.size()));
     return archived.size();
 }
@@ -891,7 +858,6 @@ bool TasksModel::startChecklistFromTemplate(const QString &templateFile)
 
     reloadChecklists();
     openChecklist(destName);
-    triggerSync();
     return true;
 }
 
@@ -927,7 +893,6 @@ bool TasksModel::createBlankChecklist(const QString &name, const QString &itemsT
 
     reloadChecklists();
     openChecklist(destName);
-    triggerSync();
     return true;
 }
 
@@ -954,7 +919,6 @@ bool TasksModel::saveChecklistTemplate(const QString &name, const QString &items
         return false;
 
     reloadChecklists();
-    triggerSync();
     emit notice(tr("Saved checklist template '%1'.").arg(fileName));
     return true;
 }
@@ -967,7 +931,6 @@ bool TasksModel::deleteChecklistTemplate(const QString &templateFile)
     if (!QFile::remove(path))
         return false;
     reloadChecklists();
-    triggerSync();
     return true;
 }
 
@@ -1049,7 +1012,6 @@ bool TasksModel::toggleChecklistItem(int itemIndex)
     }
 
     reloadChecklists();
-    triggerSync();
     return true;
 }
 
@@ -1069,7 +1031,6 @@ bool TasksModel::addChecklistItem(const QString &text)
     }
 
     reloadChecklists();
-    triggerSync();
     return true;
 }
 
@@ -1090,7 +1051,6 @@ bool TasksModel::removeChecklistItem(int itemIndex)
     }
 
     reloadChecklists();
-    triggerSync();
     return true;
 }
 
@@ -1144,7 +1104,6 @@ bool TasksModel::deleteActiveChecklist(const QString &activeFileName)
         m_currentChecklistItems.clear();
     }
     reloadChecklists();
-    triggerSync();
     emit notice(tr("Deleted checklist %1.").arg(name));
     return true;
 }
@@ -1153,16 +1112,9 @@ bool TasksModel::openChecklistInEditor(const QString &activeFileName)
 {
     if (!m_paths || activeFileName.isEmpty())
         return false;
-    const QString editor = CorePaths::editorExecutable();
-    if (editor.isEmpty()) {
-        emit errorOccurred(tr("No text editor ($EDITOR) found."));
-        return false;
-    }
     const QString path = m_paths->activeChecklistsDir() + QLatin1Char('/') + QFileInfo(activeFileName).fileName();
-    QStringList cmd = QProcess::splitCommand(editor);
-    cmd << path;
     QString err;
-    if (!CorePaths::launchInTerminal(QStringLiteral("checklist"), cmd, &err)) {
+    if (!CorePaths::openInEditor(QStringLiteral("checklist"), path, 0, &err)) {
         emit errorOccurred(err);
         return false;
     }
@@ -1203,15 +1155,8 @@ bool TasksModel::notifyReminders(const QString &mode, bool interactiveAction) co
                                 ? tr("You have %n overdue task(s).", "", count)
                                 : tr("You have %n task(s) due today.", "", count);
 
-    if (!interactiveAction)
-        return Notifier::send(title, message, QStringLiteral("normal"), 0, QStringLiteral("appointment-soon"));
-
-    const QString act = Notifier::sendWithActions(
-        title, message,
-        {{QStringLiteral("open"), tr("Open Tasks")},
-         {QStringLiteral("dismiss"), tr("Dismiss")}},
-        QStringLiteral("normal"), 0, QStringLiteral("appointment-soon"));
-    return act == QStringLiteral("open");
+    return Notifier::sendOpenOrDismiss(title, message, tr("Open Tasks"),
+                                       QStringLiteral("appointment-soon"), interactiveAction);
 }
 
 bool TasksModel::todayCronEnabled() const

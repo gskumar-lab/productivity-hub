@@ -118,18 +118,6 @@ void Theme::refreshRounding()
     m_roundingTimeout.start();
 }
 
-QColor Theme::readColor(const QString &path, const QString &key)
-{
-    QFile file(path);
-    if (!file.open(QIODevice::ReadOnly))
-        return {};
-    const QString pattern =
-        QStringLiteral(R"(^\s*%1\s*=\s*["'](#[0-9a-fA-F]{6})["'])").arg(QRegularExpression::escape(key));
-    const QRegularExpression re(pattern, QRegularExpression::MultilineOption);
-    const auto match = re.match(QString::fromUtf8(file.readAll()));
-    return match.hasMatch() ? QColor(match.captured(1)) : QColor();
-}
-
 void Theme::loadColors(const QString &path)
 {
     QFile file(path);

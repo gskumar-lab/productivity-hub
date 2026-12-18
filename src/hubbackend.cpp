@@ -165,7 +165,7 @@ void HubBackend::refreshLogs()
     if (!m_paths)
         return;
     m_hubLogText = readTail(m_paths->hubLogFile());
-    m_syncLogText = readTail(m_paths->syncLogFile());
+    m_syncLogText = m_gitSync ? m_gitSync->logText() : readTail(m_paths->syncLogFile());
     emit logsChanged();
 }
 

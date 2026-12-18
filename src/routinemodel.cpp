@@ -181,23 +181,18 @@ void RoutineModel::checkRollover(const QDate &today)
             const QStringList done = readLines(doneFile());
             const QStringList skipped = readLines(skipFile());
 
-            for (const QString &t : missed) {
-                if (!CorePaths::appendLine(historyFile(), QStringLiteral("%1 MISSED %2").arg(lastStr, t), &err)) {
-                    emit errorOccurred(err);
-                    return;
-                }
-            }
-            for (const QString &t : done) {
-                if (!CorePaths::appendLine(historyFile(), QStringLiteral("%1 DONE %2").arg(lastStr, t), &err)) {
-                    emit errorOccurred(err);
-                    return;
-                }
-            }
-            for (const QString &t : skipped) {
-                if (!CorePaths::appendLine(historyFile(), QStringLiteral("%1 SKIPPED %2").arg(lastStr, t), &err)) {
-                    emit errorOccurred(err);
-                    return;
-                }
+            QStringList batch;
+            batch.reserve(missed.size() + done.size() + skipped.size());
+            for (const QString &t : missed)
+                batch << QStringLiteral("%1 MISSED %2").arg(lastStr, t);
+            for (const QString &t : done)
+                batch << QStringLiteral("%1 DONE %2").arg(lastStr, t);
+            for (const QString &t : skipped)
+                batch << QStringLiteral("%1 SKIPPED %2").arg(lastStr, t);
+            if (!batch.isEmpty()
+                && !CorePaths::appendLine(historyFile(), batch.join(QLatin1Char('\n')), &err)) {
+                emit errorOccurred(err);
+                return;
             }
         }
 
@@ -281,11 +276,6 @@ void RoutineModel::rearmWatcher()
     }
 }
 
-void RoutineModel::triggerSync()
-{
-    // Sync runs on app startup, close, and optional interval instead of per-edit.
-}
-
 bool RoutineModel::completeTask(int index)
 {
     if (index < 0 || index >= m_todoTasks.size())
@@ -304,7 +294,6 @@ bool RoutineModel::completeTaskByText(const QString &task)
         return false;
     }
     reload();
-    triggerSync();
     return true;
 }
 
@@ -321,7 +310,6 @@ bool RoutineModel::skipTask(int index)
         return false;
     }
     reload();
-    triggerSync();
     return true;
 }
 
@@ -336,7 +324,6 @@ bool RoutineModel::addTask(const QString &task)
         return false;
     }
     reload();
-    triggerSync();
     emit notice(tr("Routine task added."));
     return true;
 }
@@ -356,7 +343,6 @@ bool RoutineModel::editTask(const QString &oldTask, const QString &newTask)
         return false;
 
     reload();
-    triggerSync();
     emit notice(tr("Routine task updated."));
     return true;
 }
@@ -375,7 +361,6 @@ bool RoutineModel::deleteTask(const QString &task)
         return false;
 
     reload();
-    triggerSync();
     emit notice(tr("Routine task deleted."));
     return true;
 }
@@ -391,7 +376,6 @@ bool RoutineModel::undoTask(const QString &task, bool fromDone)
             return false;
     }
     reload();
-    triggerSync();
     return true;
 }
 
@@ -409,21 +393,13 @@ bool RoutineModel::moveMasterTask(int fromIndex, int toIndex)
         return false;
     }
     reload();
-    triggerSync();
     return true;
 }
 
 bool RoutineModel::openMasterInEditor()
 {
-    const QString editor = CorePaths::editorExecutable();
-    if (editor.isEmpty()) {
-        emit errorOccurred(tr("No text editor ($EDITOR) found."));
-        return false;
-    }
-    QStringList cmd = QProcess::splitCommand(editor);
-    cmd << masterFile();
     QString err;
-    if (!CorePaths::launchInTerminal(QStringLiteral("routine-editor"), cmd, &err)) {
+    if (!CorePaths::openInEditor(QStringLiteral("routine-editor"), masterFile(), 0, &err)) {
         emit errorOccurred(err);
         return false;
     }
@@ -697,16 +673,10 @@ bool RoutineModel::notifyIfRemaining(bool interactiveAction) const
 {
     if (todoCount() <= 0)
         return false;
-    if (!interactiveAction) {
-        return Notifier::send(tr("Routine Reminder"),
-                              tr("You have %n tasks left today!", "", todoCount()),
-                              QStringLiteral("normal"), 0, QStringLiteral("planner"));
-    }
-    const QString action = Notifier::sendWithActions(
+    return Notifier::sendOpenOrDismiss(
         tr("Routine Reminder"),
         tr("You have %n tasks left today!", "", todoCount()),
-        {{QStringLiteral("open"), tr("Open Planner")},
-         {QStringLiteral("dismiss"), tr("Dismiss")}},
-        QStringLiteral("normal"), 0, QStringLiteral("planner"));
-    return action == QStringLiteral("open");
+        tr("Open Planner"),
+        QStringLiteral("planner"),
+        interactiveAction);
 }

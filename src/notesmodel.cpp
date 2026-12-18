@@ -243,11 +243,6 @@ void NotesModel::rearmWatcher()
         m_watcher.addPath(m_paths->quickNotesFile());
 }
 
-void NotesModel::triggerSync()
-{
-    // Sync runs on app startup, close, and optional interval instead of per-edit.
-}
-
 QStringList NotesModel::notes() const
 {
     if (m_folderFilter.isEmpty() || m_folderFilter == QStringLiteral("."))
@@ -429,7 +424,6 @@ bool NotesModel::createNote(const QString &title, const QString &folder)
 
     reload();
     openNote(relPath, 0);
-    triggerSync();
     emit notice(tr("Opened note %1").arg(relPath));
     return true;
 }
@@ -452,7 +446,6 @@ bool NotesModel::saveCurrentNote(const QString &content)
     scanTags();
     emit stateChanged();
     emit currentNoteChanged();
-    triggerSync();
     emit notice(tr("Saved %1").arg(m_currentNotePath));
     return true;
 }
@@ -477,7 +470,6 @@ bool NotesModel::deleteNote(const QString &relPath)
         emit currentNoteChanged();
     }
     reload();
-    triggerSync();
     emit notice(tr("Deleted %1").arg(relPath));
     return true;
 }
@@ -486,23 +478,13 @@ bool NotesModel::openNoteInEditor(const QString &relPath, int lineNumber)
 {
     if (!m_paths || relPath.isEmpty())
         return false;
-    const QString editor = CorePaths::editorExecutable();
-    if (editor.isEmpty()) {
-        emit errorOccurred(tr("No text editor ($EDITOR) found."));
-        return false;
-    }
     QString absPath;
     if (!resolveSafeNotePath(m_paths->notesDir(), relPath, &absPath)) {
         emit errorOccurred(tr("Invalid note path: %1").arg(relPath));
         return false;
     }
-    QStringList cmd = QProcess::splitCommand(editor);
-    if (lineNumber > 0)
-        cmd << QStringLiteral("+%1").arg(lineNumber);
-    cmd << absPath;
-
     QString err;
-    if (!CorePaths::launchInTerminal(QStringLiteral("Integrated Notetaker"), cmd, &err)) {
+    if (!CorePaths::openInEditor(QStringLiteral("Integrated Notetaker"), absPath, lineNumber, &err)) {
         emit errorOccurred(err);
         return false;
     }
@@ -528,7 +510,6 @@ bool NotesModel::addQuickNote(const QString &text)
     }
     Notifier::send(tr("Quick Note"), tr("Saved successfully!"), QStringLiteral("normal"), 2000);
     loadQuickNotes();
-    triggerSync();
     emit notice(tr("Quick note saved."));
     return true;
 }
@@ -591,7 +572,6 @@ bool NotesModel::editQuickNote(const QString &rawLine, const QString &newText)
         return false;
     }
     loadQuickNotes();
-    triggerSync();
     emit notice(tr("Quick note updated."));
     return true;
 }
@@ -633,7 +613,6 @@ bool NotesModel::deleteQuickNote(const QString &rawLine)
         return false;
     }
     loadQuickNotes();
-    triggerSync();
     emit notice(tr("Quick note deleted."));
     return true;
 }
@@ -642,15 +621,8 @@ bool NotesModel::openQuickNotesInEditor()
 {
     if (!m_paths)
         return false;
-    const QString editor = CorePaths::editorExecutable();
-    if (editor.isEmpty()) {
-        emit errorOccurred(tr("No text editor ($EDITOR) found."));
-        return false;
-    }
-    QStringList cmd = QProcess::splitCommand(editor);
-    cmd << m_paths->quickNotesFile();
     QString err;
-    if (!CorePaths::launchInTerminal(QStringLiteral("quick-notes"), cmd, &err)) {
+    if (!CorePaths::openInEditor(QStringLiteral("quick-notes"), m_paths->quickNotesFile(), 0, &err)) {
         emit errorOccurred(err);
         return false;
     }

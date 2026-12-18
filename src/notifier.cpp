@@ -1,14 +1,12 @@
 #include "notifier.h"
+#include "corepaths.h"
 
 #include <QDBusConnection>
 #include <QDBusMessage>
-#include <QDateTime>
 #include <QDir>
-#include <QEventLoop>
 #include <QFile>
 #include <QFileInfo>
 #include <QProcess>
-#include <QSaveFile>
 #include <QSettings>
 #include <QStandardPaths>
 #include <QTimer>
@@ -166,6 +164,20 @@ QString Notifier::sendWithActions(const QString &title, const QString &body,
     return {};
 }
 
+bool Notifier::sendOpenOrDismiss(const QString &title, const QString &body,
+                                 const QString &openLabel, const QString &icon,
+                                 bool interactiveAction)
+{
+    if (!interactiveAction)
+        return send(title, body, QStringLiteral("normal"), 0, icon);
+    const QString act = sendWithActions(
+        title, body,
+        {{QStringLiteral("open"), openLabel},
+         {QStringLiteral("dismiss"), tr("Dismiss")}},
+        QStringLiteral("normal"), 0, icon);
+    return act == QStringLiteral("open");
+}
+
 bool Notifier::hasCronTag(const QString &crontabText, const QString &tag)
 {
     for (const QString &line : crontabText.split(QLatin1Char('\n'))) {
@@ -194,11 +206,6 @@ QString Notifier::toggleCronTagInText(const QString &crontabText, const QString 
     if (enabledNow)
         *enabledNow = !currentlyOn;
     return lines.isEmpty() ? QString() : lines.join(QLatin1Char('\n')) + QLatin1Char('\n');
-}
-
-bool Notifier::isCronAvailable()
-{
-    return !QStandardPaths::findExecutable(QStringLiteral("crontab")).isEmpty();
 }
 
 bool Notifier::isCronEnabled(const QString &tag)
@@ -243,11 +250,7 @@ bool Notifier::toggleCron(const QString &tag, const QString &cronLine,
     if (!stateRoot.isEmpty()) {
         const QString backupDir = stateRoot + QStringLiteral("/productivity-hub");
         QDir().mkpath(backupDir);
-        QSaveFile backup(backupDir + QStringLiteral("/crontab.bak"));
-        if (backup.open(QIODevice::WriteOnly)) {
-            backup.write(current.toUtf8());
-            backup.commit();
-        }
+        CorePaths::writeFileAtomically(backupDir + QStringLiteral("/crontab.bak"), current.toUtf8());
     }
 
     bool added = false;

@@ -426,11 +426,6 @@ Cli::ParseResult Cli::handleArguments(const QStringList &rawArgs)
     const QString cmd = args.at(1);
     const QStringList rest = args.mid(2);
 
-    if (cmd == QStringLiteral("--reminder-worker")) {
-        result.exitCode = rest.isEmpty() ? 1 : RemindersModel::runWorker(rest.first());
-        return result;
-    }
-
     if (cmd == QStringLiteral("open")) {
         result.guiAction = QStringLiteral("open");
         return result;
@@ -694,11 +689,7 @@ Cli::ParseResult Cli::handleArguments(const QStringList &rawArgs)
             return result;
         }
         if (sub == QStringLiteral("--toggle-cron")) {
-            GitSync gitSync(&paths);
-            RoutineModel routine(&paths, &gitSync);
-            TasksModel tasks(&paths, &gitSync);
-            RemindersModel reminders(&paths);
-            HubBackend hub(&paths, &gitSync, nullptr, &routine, &tasks, &reminders);
+            HubBackend hub(&paths, nullptr, nullptr, nullptr, nullptr, nullptr);
             result.exitCode = hub.toggleMasterCron() ? 0 : 1;
             return result;
         }

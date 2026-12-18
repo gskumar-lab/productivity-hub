@@ -95,7 +95,6 @@ public:
                              const QString &dueExpr = {});
     Q_INVOKABLE bool replaceTask(int lineNumber, const QString &newRawText);
     Q_INVOKABLE bool appendTask(int lineNumber, const QString &suffix);
-    Q_INVOKABLE bool prependTask(int lineNumber, const QString &prefix);
     Q_INVOKABLE bool setPriority(int lineNumber, const QString &priority);
     Q_INVOKABLE bool toggleDone(int lineNumber);
     Q_INVOKABLE bool deleteTask(int lineNumber);
@@ -146,7 +145,6 @@ private:
     QStringList readTodoLines() const;
     void rearmWatcher();
     void rebuildTasksCache();
-    void triggerSync();
     bool writeSortedChecklist(const QString &filePath, const QStringList &rawLines);
 
     CorePaths *m_paths = nullptr;

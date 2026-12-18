@@ -134,7 +134,6 @@ Item {
                             border.width: 1
 
                             Text {
-                                id: keyText
                                 anchors.centerIn: parent
                                 text: modelData.key
                                 color: theme.accent

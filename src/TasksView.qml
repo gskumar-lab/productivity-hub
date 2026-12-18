@@ -9,10 +9,19 @@ Item {
     property bool activeTab: false
     property string subMode: "tasks" // "tasks" or "checklists"
     property int pendingLineNumber: -1
-    property string pendingDeleteRaw: ""
     property string quickDueDate: ""
     property string quickReminderExpr: ""
     property string taskRemDue: ""
+
+    readonly property var priorityOptions: [
+        { value: "", label: qsTr("Prio") },
+        { value: "A", label: "(A)" },
+        { value: "B", label: "(B)" },
+        { value: "C", label: "(C)" },
+        { value: "D", label: "(D)" },
+        { value: "E", label: "(E)" },
+        { value: "F", label: "(F)" }
+    ]
 
     readonly property bool modalOpen: editTaskDialog.visible || confirmDeleteTaskDlg.visible
                                       || taskReminderPopup.visible || addRemindPopup.visible
@@ -40,26 +49,6 @@ Item {
     function defaultReminderForDue(dueIso) {
         var preset = duePresetExpr(dueIso);
         return preset !== "" ? preset : "1h";
-    }
-
-    function priorityColor(prio) {
-        if (prio === "A") return theme.red;
-        if (prio === "B") return theme.yellow;
-        if (prio === "C") return theme.accent;
-        if (prio === "D") return theme.green;
-        if (prio !== "") return theme.muted;
-        return "transparent";
-    }
-
-    function combineDateTime(existingExpr, fallbackDate, pickedDate, pickedTime) {
-        var cur = (existingExpr || "").trim();
-        var dateMatch = cur.match(/^(\d{4}-\d{2}-\d{2}|today|tomorrow)\b/i);
-        var timeMatch = cur.match(/(\d{1,2}:\d{2}(?:\s*[ap]m)?)/i);
-        var d = pickedDate !== undefined ? pickedDate : (dateMatch ? dateMatch[1] : (fallbackDate || ""));
-        var t = pickedTime !== undefined ? pickedTime : (timeMatch ? timeMatch[1] : "09:00");
-        if (t === "")
-            return d;
-        return d !== "" ? (d + " " + t) : t;
     }
 
     function openQuickAdd() {
@@ -149,15 +138,7 @@ Item {
                         accentWhenSelected: true
                         textRole: "label"
                         valueRole: "value"
-                        model: [
-                            { value: "", label: qsTr("Prio") },
-                            { value: "A", label: "(A)" },
-                            { value: "B", label: "(B)" },
-                            { value: "C", label: "(C)" },
-                            { value: "D", label: "(D)" },
-                            { value: "E", label: "(E)" },
-                            { value: "F", label: "(F)" }
-                        ]
+                        model: root.priorityOptions
                     }
                     Field {
                         id: quickTaskField
@@ -285,13 +266,10 @@ Item {
                                             return items;
                                         }
                                         delegate: Chip {
+                                            clickable: true
                                             text: modelData
                                             active: addRemField.text.trim() === modelData
-                                            MouseArea {
-                                                anchors.fill: parent
-                                                cursorShape: Qt.PointingHandCursor
-                                                onClicked: addRemField.text = modelData
-                                            }
+                                            onClicked: addRemField.text = modelData
                                         }
                                     }
                                 }
@@ -305,7 +283,6 @@ Item {
                                         onAccepted: addRemApplyBtn.clicked()
                                     }
                                     FlatButton {
-                                        id: addRemTimeBtn
                                         text: qsTr("Due Time")
                                         implicitHeight: Style.dp(34)
                                         onClicked: addRemTimePicker.openWithText(addRemField.text)
@@ -315,7 +292,7 @@ Item {
                                             y: parent.height + Style.dp(4)
                                             x: parent.width - width
                                             onTimePicked: function(t) {
-                                                addRemField.text = root.combineDateTime(addRemField.text, root.quickDueDate, undefined, t);
+                                                addRemField.text = Style.combineDateTime(addRemField.text, root.quickDueDate, undefined, t);
                                             }
                                         }
                                     }
@@ -523,7 +500,7 @@ Item {
                             Chip {
                                 visible: modelData.priority !== ""
                                 text: "(" + modelData.priority + ")"
-                                badgeColor: root.priorityColor(modelData.priority)
+                                badgeColor: Style.priorityColor(modelData.priority, theme)
                             }
 
                             Text {
@@ -598,15 +575,7 @@ Item {
                                 font.pixelSize: Style.fs(12)
                                 textRole: "label"
                                 valueRole: "value"
-                                model: [
-                                    { value: "", label: qsTr("Prio") },
-                                    { value: "A", label: "(A)" },
-                                    { value: "B", label: "(B)" },
-                                    { value: "C", label: "(C)" },
-                                    { value: "D", label: "(D)" },
-                                    { value: "E", label: "(E)" },
-                                    { value: "F", label: "(F)" }
-                                ]
+                                model: root.priorityOptions
                                 currentIndex: {
                                     var p = modelData.priority || "";
                                     for (var i = 0; i < model.length; ++i) {
@@ -650,10 +619,16 @@ Item {
                                     implicitHeight: Style.dp(28)
                                     onClicked: {
                                         root.taskRemDue = modelData.due || "";
-                                        taskRemTimeField.text = root.defaultReminderForDue(root.taskRemDue);
-                                        taskRemMsgField.text = modelData.raw;
-                                        taskReminderPopup.open();
-                                        taskRemTimeField.forceActiveFocus();
+                                        var items = ["15m", "30m", "1h", "tomorrow 09:00"];
+                                        var dueExpr = root.duePresetExpr(root.taskRemDue);
+                                        if (dueExpr !== "")
+                                            items.push(dueExpr);
+                                        taskReminderPopup.presets = items;
+                                        taskReminderPopup.openWith(
+                                            root.defaultReminderForDue(root.taskRemDue),
+                                            modelData.raw,
+                                            root.taskRemDue
+                                        );
                                     }
                                 }
                             }
@@ -676,7 +651,6 @@ Item {
                                 implicitHeight: Style.dp(28)
                                 onClicked: {
                                     root.pendingLineNumber = modelData.n;
-                                    root.pendingDeleteRaw = modelData.raw;
                                     confirmDeleteTaskDlg.ask(
                                         qsTr("Delete Task"),
                                         qsTr("Delete '%1'?").arg(modelData.raw),
@@ -753,123 +727,10 @@ Item {
         }
     }
 
-    Popup {
+    ReminderPopup {
         id: taskReminderPopup
-        anchors.centerIn: Overlay.overlay
-        width: Math.min(Style.dp(460), root.width - Style.dp(32))
-        padding: Style.padBase()
-        modal: true
-        focus: true
-        closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutside
-
-        background: Rectangle {
-            color: theme.panel
-            border.color: theme.border
-            border.width: 1
-            radius: Math.min(8, theme.radius)
-        }
-
-        contentItem: ColumnLayout {
-            spacing: Style.padSM()
-
-            Text {
-                text: qsTr("Set Task Reminder")
-                color: theme.foreground
-                font.pixelSize: Style.fs(16)
-                font.bold: true
-            }
-
-            Flow {
-                Layout.fillWidth: true
-                spacing: Style.padXS()
-                Repeater {
-                    model: {
-                        var items = ["15m", "30m", "1h", "tomorrow 09:00"];
-                        var dueExpr = root.duePresetExpr(root.taskRemDue);
-                        if (dueExpr !== "")
-                            items.push(dueExpr);
-                        return items;
-                    }
-                    delegate: Chip {
-                        text: modelData
-                        active: taskRemTimeField.text.trim() === modelData
-                        MouseArea {
-                            anchors.fill: parent
-                            cursorShape: Qt.PointingHandCursor
-                            onClicked: taskRemTimeField.text = modelData
-                        }
-                    }
-                }
-            }
-
-            RowLayout {
-                Layout.fillWidth: true
-                spacing: Style.padXS()
-                Field {
-                    id: taskRemTimeField
-                    Layout.fillWidth: true
-                    placeholderText: qsTr("When? (15m, 14:30, tomorrow 9am, 2026-12-20 09:00)")
-                    onAccepted: taskRemMsgField.forceActiveFocus()
-                }
-                FlatButton {
-                    id: taskRemDateBtn
-                    text: qsTr("Date")
-                    implicitHeight: Style.dp(38)
-                    onClicked: {
-                        var m = taskRemTimeField.text.match(/(\d{4}-\d{2}-\d{2})/);
-                        taskRemDatePicker.openWithText(m ? m[1] : root.taskRemDue);
-                    }
-
-                    DatePickerPopup {
-                        id: taskRemDatePicker
-                        y: parent.height + Style.dp(4)
-                        x: parent.width - width
-                        onDatePicked: function(iso) {
-                            taskRemTimeField.text = root.combineDateTime(taskRemTimeField.text, root.taskRemDue, iso, undefined);
-                        }
-                    }
-                }
-                FlatButton {
-                    id: taskRemTimeBtn
-                    text: qsTr("Time")
-                    implicitHeight: Style.dp(38)
-                    onClicked: taskRemTimePicker.openWithText(taskRemTimeField.text)
-
-                    TimePickerPopup {
-                        id: taskRemTimePicker
-                        y: parent.height + Style.dp(4)
-                        x: parent.width - width
-                        onTimePicked: function(t) {
-                            taskRemTimeField.text = root.combineDateTime(taskRemTimeField.text, root.taskRemDue, undefined, t);
-                        }
-                    }
-                }
-            }
-
-            Field {
-                id: taskRemMsgField
-                Layout.fillWidth: true
-                placeholderText: qsTr("Reminder message...")
-                onAccepted: setTaskRemBtn.clicked()
-            }
-
-            RowLayout {
-                Layout.fillWidth: true
-                Item { Layout.fillWidth: true }
-                FlatButton {
-                    text: qsTr("Cancel")
-                    onClicked: taskReminderPopup.close()
-                }
-                AccentButton {
-                    id: setTaskRemBtn
-                    text: qsTr("Set Reminder")
-                    onClicked: {
-                        if (reminders.addReminder(taskRemTimeField.text, taskRemMsgField.text, "task"))
-                            taskReminderPopup.close();
-                    }
-                }
-            }
-        }
+        title: qsTr("Set Task Reminder")
+        reminderKind: "task"
     }
 
     ConfirmDialog {

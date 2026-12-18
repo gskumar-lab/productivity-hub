@@ -124,7 +124,6 @@ private:
 
     void rearmWatcher();
     void onPomoTick();
-    void triggerSync();
 
     CorePaths *m_paths = nullptr;
     GitSync *m_gitSync = nullptr;

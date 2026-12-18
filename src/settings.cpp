@@ -1,4 +1,5 @@
 #include "settings.h"
+#include "corepaths.h"
 
 #include <QDir>
 #include <QSettings>
@@ -29,13 +30,7 @@ QString Settings::defaultDataDir()
 
 void Settings::setDataDir(const QString &path)
 {
-    QString normalized = path.trimmed();
-    if (normalized.startsWith(QStringLiteral("~/")))
-        normalized = QDir::homePath() + normalized.mid(1);
-    else if (normalized == QStringLiteral("~"))
-        normalized = QDir::homePath();
-    if (!normalized.isEmpty())
-        normalized = QDir::cleanPath(normalized);
+    const QString normalized = CorePaths::normalizePath(path);
 
     if (normalized == m_dataDir)
         return;

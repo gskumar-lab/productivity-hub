@@ -35,13 +35,18 @@ public:
                                    const QString &icon = QStringLiteral("productivity-hub"),
                                    int waitMs = 3600000);
 
+    // Sends a notification; when interactiveAction is true, attaches "open"/"dismiss"
+    // actions and returns true iff the user clicked "open".
+    static bool sendOpenOrDismiss(const QString &title, const QString &body,
+                                  const QString &openLabel, const QString &icon,
+                                  bool interactiveAction);
+
     // Pure crontab transformation helpers (unit-testable without touching user crontab).
     static bool hasCronTag(const QString &crontabText, const QString &tag);
     static QString toggleCronTagInText(const QString &crontabText, const QString &tag,
                                        const QString &cronLine, bool *enabledNow = nullptr);
 
     // Live system crontab operations.
-    static bool isCronAvailable();
     static bool isCronEnabled(const QString &tag);
     static bool toggleCron(const QString &tag, const QString &cronLine,
                            bool *enabledNow = nullptr, QString *errorOut = nullptr);

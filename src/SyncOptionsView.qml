@@ -139,55 +139,13 @@ Item {
                                 Layout.fillWidth: true
                                 spacing: Style.padMD()
 
-                                RowLayout {
-                                    spacing: Style.padXS()
-                                    height: Style.dp(38)
-
-                                    Rectangle {
-                                        width: Style.dp(20)
-                                        height: Style.dp(20)
-                                        radius: Math.min(4, theme.radius)
-                                        color: settings && settings.autosyncOnStartupAndClose ? theme.accent : "transparent"
-                                        border.width: startupCheckFocus.activeFocus ? 2 : 1
-                                        border.color: startupCheckFocus.activeFocus ? theme.foreground
-                                                    : (settings && settings.autosyncOnStartupAndClose ? theme.accent : theme.border)
-
-                                        Text {
-                                            anchors.centerIn: parent
-                                            visible: settings && settings.autosyncOnStartupAndClose
-                                            text: "✔"
-                                            color: theme.accentForeground
-                                            font.pixelSize: Style.fs(12)
-                                            font.bold: true
-                                        }
-
-                                        MouseArea {
-                                            id: startupCheckFocus
-                                            anchors.fill: parent
-                                            cursorShape: Qt.PointingHandCursor
-                                            activeFocusOnTab: true
-                                            onClicked: {
-                                                if (settings)
-                                                    settings.autosyncOnStartupAndClose = !settings.autosyncOnStartupAndClose;
-                                            }
-                                            Keys.onSpacePressed: clicked(null)
-                                            Keys.onReturnPressed: clicked(null)
-                                        }
-                                    }
-
-                                    Text {
-                                        text: qsTr("Sync on startup & close")
-                                        color: theme.foreground
-                                        font.pixelSize: Style.fs(13)
-
-                                        MouseArea {
-                                            anchors.fill: parent
-                                            cursorShape: Qt.PointingHandCursor
-                                            onClicked: {
-                                                if (settings)
-                                                    settings.autosyncOnStartupAndClose = !settings.autosyncOnStartupAndClose;
-                                            }
-                                        }
+                                ThemedCheckBox {
+                                    Layout.preferredHeight: Style.dp(38)
+                                    text: qsTr("Sync on startup & close")
+                                    checked: settings && settings.autosyncOnStartupAndClose
+                                    onToggled: {
+                                        if (settings)
+                                            settings.autosyncOnStartupAndClose = !settings.autosyncOnStartupAndClose;
                                     }
                                 }
 
@@ -325,55 +283,13 @@ Item {
                                 Layout.fillWidth: true
                                 spacing: Style.padSM()
 
-                                RowLayout {
-                                    spacing: Style.padXS()
-                                    height: Style.dp(36)
-
-                                    Rectangle {
-                                        width: Style.dp(20)
-                                        height: Style.dp(20)
-                                        radius: Math.min(4, theme.radius)
-                                        color: settings && settings.showOverviewOnStartup ? theme.accent : "transparent"
-                                        border.width: overviewCheckFocus.activeFocus ? 2 : 1
-                                        border.color: overviewCheckFocus.activeFocus ? theme.foreground
-                                                    : (settings && settings.showOverviewOnStartup ? theme.accent : theme.border)
-
-                                        Text {
-                                            anchors.centerIn: parent
-                                            visible: settings && settings.showOverviewOnStartup
-                                            text: "✔"
-                                            color: theme.accentForeground
-                                            font.pixelSize: Style.fs(12)
-                                            font.bold: true
-                                        }
-
-                                        MouseArea {
-                                            id: overviewCheckFocus
-                                            anchors.fill: parent
-                                            cursorShape: Qt.PointingHandCursor
-                                            activeFocusOnTab: true
-                                            onClicked: {
-                                                if (settings)
-                                                    settings.showOverviewOnStartup = !settings.showOverviewOnStartup;
-                                            }
-                                            Keys.onSpacePressed: clicked(null)
-                                            Keys.onReturnPressed: clicked(null)
-                                        }
-                                    }
-
-                                    Text {
-                                        text: qsTr("Show Overview / Dashboard on startup")
-                                        color: theme.foreground
-                                        font.pixelSize: Style.fs(13)
-
-                                        MouseArea {
-                                            anchors.fill: parent
-                                            cursorShape: Qt.PointingHandCursor
-                                            onClicked: {
-                                                if (settings)
-                                                    settings.showOverviewOnStartup = !settings.showOverviewOnStartup;
-                                            }
-                                        }
+                                ThemedCheckBox {
+                                    Layout.preferredHeight: Style.dp(36)
+                                    text: qsTr("Show Overview / Dashboard on startup")
+                                    checked: settings && settings.showOverviewOnStartup
+                                    onToggled: {
+                                        if (settings)
+                                            settings.showOverviewOnStartup = !settings.showOverviewOnStartup;
                                     }
                                 }
 

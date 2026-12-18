@@ -754,17 +754,12 @@ bool RemindersModel::notifySummary(bool interactiveAction) const
     if (lines.isEmpty())
         return false;
 
-    const QString body = lines.join(QLatin1Char('\n'));
-    const QString title = tr("Active Reminders (%1)").arg(lines.size());
-    if (!interactiveAction)
-        return Notifier::send(title, body, QStringLiteral("normal"), 0, QStringLiteral("alarm-clock"));
-
-    const QString act = Notifier::sendWithActions(
-        title, body,
-        {{QStringLiteral("open"), tr("Open Menu")},
-         {QStringLiteral("dismiss"), tr("Dismiss")}},
-        QStringLiteral("normal"), 0, QStringLiteral("alarm-clock"));
-    return act == QStringLiteral("open");
+    return Notifier::sendOpenOrDismiss(
+        tr("Active Reminders (%1)").arg(lines.size()),
+        lines.join(QLatin1Char('\n')),
+        tr("Open Menu"),
+        QStringLiteral("alarm-clock"),
+        interactiveAction);
 }
 
 int RemindersModel::runWorker(const QString &jobFilePath)

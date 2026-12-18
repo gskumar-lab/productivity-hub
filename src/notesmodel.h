@@ -89,7 +89,6 @@ private:
     void loadQuickNotes();
     void runSearch();
     void rearmWatcher();
-    void triggerSync();
 
     CorePaths *m_paths = nullptr;
     GitSync *m_gitSync = nullptr;

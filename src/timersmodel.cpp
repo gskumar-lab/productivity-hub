@@ -19,6 +19,109 @@
 #include <QVariantMap>
 #include <climits>
 
+QJsonObject TimersModel::timerToJson(const TimerEntry &t)
+{
+    QJsonObject obj;
+    obj.insert(QStringLiteral("id"), t.id);
+    obj.insert(QStringLiteral("kind"), t.kind);
+    obj.insert(QStringLiteral("label"), t.label);
+    obj.insert(QStringLiteral("totalSecs"), t.totalSecs);
+    obj.insert(QStringLiteral("currentSecs"), t.currentSecs);
+    obj.insert(QStringLiteral("paused"), t.paused);
+    obj.insert(QStringLiteral("finished"), t.finished);
+    obj.insert(QStringLiteral("finishedEpoch"), t.finishedEpoch);
+    obj.insert(QStringLiteral("phase"), t.phase);
+    obj.insert(QStringLiteral("workSecs"), t.workSecs);
+    obj.insert(QStringLiteral("breakSecs"), t.breakSecs);
+    obj.insert(QStringLiteral("cycle"), t.cycle);
+    QJsonArray lapsArr;
+    for (const QString &lap : t.laps)
+        lapsArr.append(lap);
+    obj.insert(QStringLiteral("laps"), lapsArr);
+    return obj;
+}
+
+TimersModel::TimerEntry TimersModel::timerFromJson(const QJsonObject &obj)
+{
+    TimerEntry t;
+    t.id = obj.value(QStringLiteral("id")).toInt();
+    t.kind = obj.value(QStringLiteral("kind")).toString();
+    t.label = obj.value(QStringLiteral("label")).toString();
+    t.totalSecs = obj.value(QStringLiteral("totalSecs")).toInt();
+    t.currentSecs = obj.value(QStringLiteral("currentSecs")).toInt();
+    t.paused = obj.value(QStringLiteral("paused")).toBool(false);
+    t.finished = obj.value(QStringLiteral("finished")).toBool(false);
+    t.finishedEpoch = obj.value(QStringLiteral("finishedEpoch")).toInteger();
+    t.phase = obj.value(QStringLiteral("phase")).toString();
+    t.workSecs = obj.value(QStringLiteral("workSecs")).toInt(1500);
+    t.breakSecs = obj.value(QStringLiteral("breakSecs")).toInt(300);
+    t.cycle = obj.value(QStringLiteral("cycle")).toInt(1);
+    for (const QJsonValue &lv : obj.value(QStringLiteral("laps")).toArray())
+        t.laps << lv.toString();
+    return t;
+}
+
+QByteArray TimersModel::serializeTimersPayload(const QList<TimerEntry> &timers, int nextId,
+                                               bool autoAdvance, qint64 savedAt)
+{
+    QJsonArray arr;
+    for (const TimerEntry &t : timers)
+        arr.append(timerToJson(t));
+
+    QJsonObject root;
+    root.insert(QStringLiteral("savedAt"), savedAt);
+    root.insert(QStringLiteral("nextId"), nextId);
+    root.insert(QStringLiteral("autoAdvancePomodoro"), autoAdvance);
+    root.insert(QStringLiteral("timers"), arr);
+    return QJsonDocument(root).toJson(QJsonDocument::Compact);
+}
+
+void TimersModel::handleTimerReachedZero(TimerEntry &t, bool autoAdvance, qint64 nowEpoch)
+{
+    Notifier::playSound();
+    if (t.kind == QStringLiteral("pomodoro")) {
+        if (t.phase == QStringLiteral("work")) {
+            Notifier::send(tr("Timer Complete"),
+                           tr("Pomodoro Cycle %1 work finished!").arg(t.cycle),
+                           QStringLiteral("critical"), 0, QStringLiteral("alarm-timer"));
+            if (autoAdvance) {
+                t.phase = QStringLiteral("break");
+                t.label = tr("Short Break (Cycle %1)").arg(t.cycle);
+                t.totalSecs = t.breakSecs;
+                t.currentSecs = t.breakSecs;
+            } else {
+                t.phase = QStringLiteral("await_break");
+            }
+        } else {
+            Notifier::send(tr("Timer Complete"),
+                           tr("Break (Cycle %1) finished!").arg(t.cycle),
+                           QStringLiteral("critical"), 0, QStringLiteral("alarm-timer"));
+            if (autoAdvance) {
+                t.cycle += 1;
+                t.phase = QStringLiteral("work");
+                t.label = tr("Pomodoro (Cycle %1)").arg(t.cycle);
+                t.totalSecs = t.workSecs;
+                t.currentSecs = t.workSecs;
+            } else {
+                t.phase = QStringLiteral("await_work");
+            }
+        }
+    } else {
+        t.finished = true;
+        t.finishedEpoch = nowEpoch;
+        Notifier::send(tr("Timer Complete"),
+                       tr("%1 has finished!").arg(t.label),
+                       QStringLiteral("critical"), 0, QStringLiteral("alarm-timer"));
+    }
+}
+
+QString TimersModel::formatTimerStatusLine(const TimerEntry &t)
+{
+    if (t.kind == QStringLiteral("stopwatch"))
+        return QStringLiteral("Stopwatch: %1").arg(formatTime(t.currentSecs));
+    return QStringLiteral("%1: %2").arg(t.label, formatTime(t.currentSecs));
+}
+
 TimersModel::TimersModel(CorePaths *paths, GitSync *gitSync, QObject *parent)
     : QObject(parent),
       m_paths(paths),
@@ -541,41 +644,7 @@ void TimersModel::onTick()
 
         if (t.currentSecs <= 0) {
             stateTransition = true;
-            Notifier::playSound();
-            if (t.kind == QStringLiteral("pomodoro")) {
-                if (t.phase == QStringLiteral("work")) {
-                    Notifier::send(tr("Timer Complete"),
-                                   tr("Pomodoro Cycle %1 work finished!").arg(t.cycle),
-                                   QStringLiteral("critical"), 0, QStringLiteral("alarm-timer"));
-                    if (m_autoAdvancePomodoro) {
-                        t.phase = QStringLiteral("break");
-                        t.label = tr("Short Break (Cycle %1)").arg(t.cycle);
-                        t.totalSecs = t.breakSecs;
-                        t.currentSecs = t.breakSecs;
-                    } else {
-                        t.phase = QStringLiteral("await_break");
-                    }
-                } else {
-                    Notifier::send(tr("Timer Complete"),
-                                   tr("Break (Cycle %1) finished!").arg(t.cycle),
-                                   QStringLiteral("critical"), 0, QStringLiteral("alarm-timer"));
-                    if (m_autoAdvancePomodoro) {
-                        t.cycle += 1;
-                        t.phase = QStringLiteral("work");
-                        t.label = tr("Pomodoro (Cycle %1)").arg(t.cycle);
-                        t.totalSecs = t.workSecs;
-                        t.currentSecs = t.workSecs;
-                    } else {
-                        t.phase = QStringLiteral("await_work");
-                    }
-                }
-            } else {
-                t.finished = true;
-                t.finishedEpoch = nowEpoch;
-                Notifier::send(tr("Timer Complete"),
-                               tr("%1 has finished!").arg(t.label),
-                               QStringLiteral("critical"), 0, QStringLiteral("alarm-timer"));
-            }
+            handleTimerReachedZero(t, m_autoAdvancePomodoro, nowEpoch);
         }
     }
 
@@ -603,36 +672,11 @@ void TimersModel::saveState() const
         return;
     }
 
-    QJsonArray arr;
-    for (const TimerEntry &t : m_timers) {
-        QJsonObject obj;
-        obj.insert(QStringLiteral("id"), t.id);
-        obj.insert(QStringLiteral("kind"), t.kind);
-        obj.insert(QStringLiteral("label"), t.label);
-        obj.insert(QStringLiteral("totalSecs"), t.totalSecs);
-        obj.insert(QStringLiteral("currentSecs"), t.currentSecs);
-        obj.insert(QStringLiteral("paused"), t.paused);
-        obj.insert(QStringLiteral("finished"), t.finished);
-        obj.insert(QStringLiteral("finishedEpoch"), t.finishedEpoch);
-        obj.insert(QStringLiteral("phase"), t.phase);
-        obj.insert(QStringLiteral("workSecs"), t.workSecs);
-        obj.insert(QStringLiteral("breakSecs"), t.breakSecs);
-        obj.insert(QStringLiteral("cycle"), t.cycle);
-        QJsonArray lapsArr;
-        for (const QString &lap : t.laps)
-            lapsArr.append(lap);
-        obj.insert(QStringLiteral("laps"), lapsArr);
-        arr.append(obj);
-    }
-
-    QJsonObject root;
-    root.insert(QStringLiteral("savedAt"), QDateTime::currentSecsSinceEpoch());
-    root.insert(QStringLiteral("nextId"), m_nextId);
-    root.insert(QStringLiteral("autoAdvancePomodoro"), m_autoAdvancePomodoro);
-    root.insert(QStringLiteral("timers"), arr);
-
     m_paths->ensureDirectories();
-    CorePaths::writeFileAtomically(stateFile, QJsonDocument(root).toJson(QJsonDocument::Compact));
+    CorePaths::writeFileAtomically(
+        stateFile,
+        serializeTimersPayload(m_timers, m_nextId, m_autoAdvancePomodoro,
+                               QDateTime::currentSecsSinceEpoch()));
 }
 
 void TimersModel::loadState()
@@ -663,22 +707,7 @@ void TimersModel::loadState()
     const QJsonArray arr = root.value(QStringLiteral("timers")).toArray();
     bool anyActive = false;
     for (const QJsonValue &val : arr) {
-        const QJsonObject obj = val.toObject();
-        TimerEntry t;
-        t.id = obj.value(QStringLiteral("id")).toInt();
-        t.kind = obj.value(QStringLiteral("kind")).toString();
-        t.label = obj.value(QStringLiteral("label")).toString();
-        t.totalSecs = obj.value(QStringLiteral("totalSecs")).toInt();
-        t.currentSecs = obj.value(QStringLiteral("currentSecs")).toInt();
-        t.paused = obj.value(QStringLiteral("paused")).toBool(false);
-        t.finished = obj.value(QStringLiteral("finished")).toBool(false);
-        t.finishedEpoch = obj.value(QStringLiteral("finishedEpoch")).toInteger();
-        t.phase = obj.value(QStringLiteral("phase")).toString();
-        t.workSecs = obj.value(QStringLiteral("workSecs")).toInt(1500);
-        t.breakSecs = obj.value(QStringLiteral("breakSecs")).toInt(300);
-        t.cycle = obj.value(QStringLiteral("cycle")).toInt(1);
-        for (const QJsonValue &lv : obj.value(QStringLiteral("laps")).toArray())
-            t.laps << lv.toString();
+        TimerEntry t = timerFromJson(val.toObject());
 
         const bool waitingPhase = (t.kind == QStringLiteral("pomodoro"))
                                   && (t.phase == QStringLiteral("await_break")
@@ -773,53 +802,12 @@ int TimersModel::runWorker(const QString &stateDir)
     const bool autoAdvance = rootObj.value(QStringLiteral("autoAdvancePomodoro")).toBool(false);
 
     QList<TimerEntry> entries;
-    for (const QJsonValue &val : rootObj.value(QStringLiteral("timers")).toArray()) {
-        const QJsonObject obj = val.toObject();
-        TimerEntry t;
-        t.id = obj.value(QStringLiteral("id")).toInt();
-        t.kind = obj.value(QStringLiteral("kind")).toString();
-        t.label = obj.value(QStringLiteral("label")).toString();
-        t.totalSecs = obj.value(QStringLiteral("totalSecs")).toInt();
-        t.currentSecs = obj.value(QStringLiteral("currentSecs")).toInt();
-        t.paused = obj.value(QStringLiteral("paused")).toBool(false);
-        t.finished = obj.value(QStringLiteral("finished")).toBool(false);
-        t.finishedEpoch = obj.value(QStringLiteral("finishedEpoch")).toInteger();
-        t.phase = obj.value(QStringLiteral("phase")).toString();
-        t.workSecs = obj.value(QStringLiteral("workSecs")).toInt(1500);
-        t.breakSecs = obj.value(QStringLiteral("breakSecs")).toInt(300);
-        t.cycle = obj.value(QStringLiteral("cycle")).toInt(1);
-        for (const QJsonValue &lv : obj.value(QStringLiteral("laps")).toArray())
-            t.laps << lv.toString();
-        entries << t;
-    }
+    for (const QJsonValue &val : rootObj.value(QStringLiteral("timers")).toArray())
+        entries << timerFromJson(val.toObject());
 
     auto persist = [&](qint64 epoch) {
-        QJsonArray arr;
-        for (const TimerEntry &t : entries) {
-            QJsonObject obj;
-            obj.insert(QStringLiteral("id"), t.id);
-            obj.insert(QStringLiteral("kind"), t.kind);
-            obj.insert(QStringLiteral("label"), t.label);
-            obj.insert(QStringLiteral("totalSecs"), t.totalSecs);
-            obj.insert(QStringLiteral("currentSecs"), t.currentSecs);
-            obj.insert(QStringLiteral("paused"), t.paused);
-            obj.insert(QStringLiteral("finished"), t.finished);
-            obj.insert(QStringLiteral("phase"), t.phase);
-            obj.insert(QStringLiteral("workSecs"), t.workSecs);
-            obj.insert(QStringLiteral("breakSecs"), t.breakSecs);
-            obj.insert(QStringLiteral("cycle"), t.cycle);
-            QJsonArray lapsArr;
-            for (const QString &lap : t.laps)
-                lapsArr.append(lap);
-            obj.insert(QStringLiteral("laps"), lapsArr);
-            arr.append(obj);
-        }
-        QJsonObject out;
-        out.insert(QStringLiteral("savedAt"), epoch);
-        out.insert(QStringLiteral("nextId"), nextId);
-        out.insert(QStringLiteral("autoAdvancePomodoro"), autoAdvance);
-        out.insert(QStringLiteral("timers"), arr);
-        CorePaths::writeFileAtomically(stateFile, QJsonDocument(out).toJson(QJsonDocument::Compact));
+        CorePaths::writeFileAtomically(
+            stateFile, serializeTimersPayload(entries, nextId, autoAdvance, epoch));
     };
 
     while (readPidOwner()) {
@@ -846,49 +834,13 @@ int TimersModel::runWorker(const QString &stateDir)
                     t.currentSecs = qMax(0, t.currentSecs - delta);
                     if (t.currentSecs <= 0) {
                         transition = true;
-                        Notifier::playSound();
-                        if (t.kind == QStringLiteral("pomodoro")) {
-                            if (t.phase == QStringLiteral("work")) {
-                                Notifier::send(tr("Timer Complete"),
-                                               tr("Pomodoro Cycle %1 work finished!").arg(t.cycle),
-                                               QStringLiteral("critical"), 0, QStringLiteral("alarm-timer"));
-                                if (autoAdvance) {
-                                    t.phase = QStringLiteral("break");
-                                    t.label = tr("Short Break (Cycle %1)").arg(t.cycle);
-                                    t.totalSecs = t.breakSecs;
-                                    t.currentSecs = t.breakSecs;
-                                } else {
-                                    t.phase = QStringLiteral("await_break");
-                                }
-                            } else {
-                                Notifier::send(tr("Timer Complete"),
-                                               tr("Break (Cycle %1) finished!").arg(t.cycle),
-                                               QStringLiteral("critical"), 0, QStringLiteral("alarm-timer"));
-                                if (autoAdvance) {
-                                    t.cycle += 1;
-                                    t.phase = QStringLiteral("work");
-                                    t.label = tr("Pomodoro (Cycle %1)").arg(t.cycle);
-                                    t.totalSecs = t.workSecs;
-                                    t.currentSecs = t.workSecs;
-                                } else {
-                                    t.phase = QStringLiteral("await_work");
-                                }
-                            }
-                        } else {
-                            t.finished = true;
-                            Notifier::send(tr("Timer Complete"),
-                                           tr("%1 has finished!").arg(t.label),
-                                           QStringLiteral("critical"), 0, QStringLiteral("alarm-timer"));
-                        }
+                        handleTimerReachedZero(t, autoAdvance, nowEpoch);
                     }
                 }
             }
 
-            if (statusLine.isEmpty() && !t.finished) {
-                statusLine = (t.kind == QStringLiteral("stopwatch"))
-                                 ? QStringLiteral("Stopwatch: %1").arg(formatTime(t.currentSecs))
-                                 : QStringLiteral("%1: %2").arg(t.label, formatTime(t.currentSecs));
-            }
+            if (statusLine.isEmpty() && !t.finished)
+                statusLine = formatTimerStatusLine(t);
         }
 
         if (transition)
@@ -918,10 +870,7 @@ void TimersModel::updateStatusFiles(bool writeStateFile)
     for (const TimerEntry &t : m_timers) {
         if (t.finished)
             continue;
-        if (t.kind == QStringLiteral("stopwatch"))
-            statusLine = QStringLiteral("Stopwatch: %1").arg(formatTime(t.currentSecs));
-        else
-            statusLine = QStringLiteral("%1: %2").arg(t.label, formatTime(t.currentSecs));
+        statusLine = formatTimerStatusLine(t);
         break;
     }
 

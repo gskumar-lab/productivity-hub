@@ -57,7 +57,6 @@ public:
     Q_INVOKABLE bool toggleAutosync();
 
     Q_INVOKABLE bool setDataRoot(const QString &path, QString *errorOut = nullptr);
-    Q_INVOKABLE QString setDataRootResult(const QString &path);
     Q_INVOKABLE bool ensureDirectories(QString *errorOut = nullptr) const;
     Q_INVOKABLE void logEvent(const QString &message);
 
@@ -69,6 +68,9 @@ public:
     static QString editorExecutable();
     static bool launchInTerminal(const QString &appId, const QStringList &commandAndArgs,
                                  QString *errorOut = nullptr);
+    static bool openInEditor(const QString &appId, const QString &filePath,
+                             int lineNumber = 0, QString *errorOut = nullptr);
+    static QString normalizePath(const QString &path);
 
 signals:
     void pathsChanged();
@@ -77,7 +79,6 @@ signals:
 
 private:
     void resolveRoot();
-    static QString normalizePath(const QString &path);
 
     Settings *m_settings = nullptr;
     QString m_overrideRoot;

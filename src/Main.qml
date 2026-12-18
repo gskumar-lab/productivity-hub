@@ -285,16 +285,7 @@ ApplicationWindow {
     }
 
     Shortcut {
-        sequence: "Ctrl++"
-        context: Qt.ApplicationShortcut
-        onActivated: {
-            theme.increaseFont();
-            toast.show(qsTr("UI Text Size: %1%").arg(theme.fontScalePercent));
-        }
-    }
-
-    Shortcut {
-        sequence: "Ctrl+="
+        sequences: ["Ctrl++", "Ctrl+="]
         context: Qt.ApplicationShortcut
         onActivated: {
             theme.increaseFont();

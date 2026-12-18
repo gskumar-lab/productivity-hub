@@ -89,6 +89,12 @@ private:
     };
 
     static QVariantMap timerToMap(const TimerEntry &t);
+    static QJsonObject timerToJson(const TimerEntry &t);
+    static TimerEntry timerFromJson(const QJsonObject &obj);
+    static QByteArray serializeTimersPayload(const QList<TimerEntry> &timers, int nextId,
+                                             bool autoAdvance, qint64 savedAt);
+    static void handleTimerReachedZero(TimerEntry &t, bool autoAdvance, qint64 nowEpoch);
+    static QString formatTimerStatusLine(const TimerEntry &t);
     void startTicking();
     void onTick();
     void saveState() const;

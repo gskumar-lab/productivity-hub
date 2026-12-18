@@ -75,17 +75,9 @@ public:
     int fontScalePercent() const { return qRound(m_fontScale * 100.0); }
     void setFontScale(qreal scale);
 
-    Q_INVOKABLE int scaleFont(int baseSize, qreal scale = 0) const
-    {
-        const qreal s = (scale > 0) ? scale : m_fontScale;
-        return std::max(8, qRound(baseSize * s));
-    }
-
     Q_INVOKABLE void increaseFont();
     Q_INVOKABLE void decreaseFont();
     Q_INVOKABLE void resetFont();
-
-    static QColor readColor(const QString &path, const QString &key);
 
 signals:
     void changed();

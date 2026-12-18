@@ -277,14 +277,6 @@ bool CorePaths::setDataRoot(const QString &path, QString *errorOut)
     return true;
 }
 
-QString CorePaths::setDataRootResult(const QString &path)
-{
-    QString err;
-    if (!setDataRoot(path, &err))
-        return err.isEmpty() ? tr("Failed to switch data folder.") : err;
-    return {};
-}
-
 bool CorePaths::ensureDirectories(QString *errorOut) const
 {
     const QStringList dirs{
@@ -447,4 +439,20 @@ bool CorePaths::launchInTerminal(const QString &appId, const QStringList &comman
         return false;
     }
     return true;
+}
+
+bool CorePaths::openInEditor(const QString &appId, const QString &filePath,
+                             int lineNumber, QString *errorOut)
+{
+    const QString editor = editorExecutable();
+    if (editor.isEmpty()) {
+        if (errorOut)
+            *errorOut = tr("No text editor ($EDITOR) found.");
+        return false;
+    }
+    QStringList cmd = QProcess::splitCommand(editor);
+    if (lineNumber > 0)
+        cmd << QStringLiteral("+%1").arg(lineNumber);
+    cmd << filePath;
+    return launchInTerminal(appId, cmd, errorOut);
 }

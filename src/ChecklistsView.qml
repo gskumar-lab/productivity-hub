@@ -250,7 +250,7 @@ Item {
                             Layout.alignment: Qt.AlignHCenter
                             text: qsTr("+ New Template")
                             implicitHeight: Style.dp(28)
-                            onClicked: newTemplateDialog.open()
+                            onClicked: templateDialog.open()
                         }
                     }
                 }

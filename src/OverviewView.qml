@@ -11,26 +11,6 @@ Item {
     signal openQuickNote()
     readonly property bool modalOpen: quickReminderPopup.visible
 
-    function combineDateTime(existingExpr, pickedDate, pickedTime) {
-        var cur = (existingExpr || "").trim();
-        var dateMatch = cur.match(/^(\d{4}-\d{2}-\d{2}|today|tomorrow)\b/i);
-        var timeMatch = cur.match(/(\d{1,2}:\d{2}(?:\s*[ap]m)?)/i);
-        var d = pickedDate !== undefined ? pickedDate : (dateMatch ? dateMatch[1] : "");
-        var t = pickedTime !== undefined ? pickedTime : (timeMatch ? timeMatch[1] : "09:00");
-        if (t === "")
-            return d;
-        return d !== "" ? (d + " " + t) : t;
-    }
-
-    function priorityColor(prio) {
-        if (prio === "A") return theme.red;
-        if (prio === "B") return theme.yellow;
-        if (prio === "C") return theme.accent;
-        if (prio === "D") return theme.green;
-        if (prio !== "") return theme.muted;
-        return "transparent";
-    }
-
     ColumnLayout {
         anchors.fill: parent
         spacing: Style.padBase()
@@ -75,30 +55,10 @@ Item {
                 }
 
                 FlatButton {
-                    id: quickRemHeaderBtn
                     text: qsTr("+ Quick Reminder")
+                    active: true
                     font.bold: true
-                    background: Rectangle {
-                        radius: Math.min(4, theme.radius)
-                        color: quickRemHeaderBtn.pressed ? Qt.rgba(theme.accent.r, theme.accent.g, theme.accent.b, 0.24)
-                             : quickRemHeaderBtn.hovered ? Qt.rgba(theme.accent.r, theme.accent.g, theme.accent.b, 0.16)
-                             : Qt.rgba(theme.accent.r, theme.accent.g, theme.accent.b, 0.10)
-                        border.width: quickRemHeaderBtn.visualFocus ? 2 : 1
-                        border.color: quickRemHeaderBtn.visualFocus ? theme.foreground : theme.accent
-                    }
-                    contentItem: Text {
-                        text: quickRemHeaderBtn.text
-                        color: theme.accent
-                        font: quickRemHeaderBtn.font
-                        horizontalAlignment: Text.AlignHCenter
-                        verticalAlignment: Text.AlignVCenter
-                    }
-                    onClicked: {
-                        quickRemTimeField.text = "15m";
-                        quickRemMsgField.text = "";
-                        quickReminderPopup.open();
-                        quickRemMsgField.forceActiveFocus();
-                    }
+                    onClicked: quickReminderPopup.openWith("15m", "", "")
                 }
 
                 FlatButton {
@@ -381,7 +341,7 @@ Item {
                                         implicitHeight: rRow.implicitHeight + Style.padXS() * 2
                                         radius: Math.min(4, theme.radius)
                                         color: theme.darkerBackground
-                                        border.color: (modelData.kind || "") === "task" ? theme.yellow : theme.border
+                                        border.color: theme.border
                                         border.width: 1
 
                                         RowLayout {
@@ -490,7 +450,7 @@ Item {
                                             Chip {
                                                 visible: modelData.priority !== ""
                                                 text: "(" + modelData.priority + ")"
-                                                badgeColor: root.priorityColor(modelData.priority)
+                                                badgeColor: Style.priorityColor(modelData.priority, theme)
                                             }
                                             Text {
                                                 Layout.fillWidth: true
@@ -625,7 +585,6 @@ Item {
 
                         // Active Reminders Card
                         Rectangle {
-                            id: overviewRemCard
                             Layout.fillWidth: true
                             implicitHeight: remCardCol.implicitHeight + Style.padBase() * 2
                             color: theme.cardBackground
@@ -664,7 +623,7 @@ Item {
                                         implicitHeight: rmRow.implicitHeight + Style.padXS() * 2
                                         radius: Math.min(4, theme.radius)
                                         color: theme.darkerBackground
-                                        border.color: (modelData.kind || "") === "task" ? theme.yellow : theme.border
+                                        border.color: theme.border
                                         border.width: 1
 
                                         RowLayout {
@@ -760,7 +719,7 @@ Item {
                                         implicitHeight: qnItemRow.implicitHeight + Style.padXS() * 2
                                         radius: Math.min(4, theme.radius)
                                         color: theme.darkerBackground
-                                        border.color: (modelData.kind || "") === "task" ? theme.yellow : theme.border
+                                        border.color: theme.border
                                         border.width: 1
 
                                         RowLayout {
@@ -829,54 +788,12 @@ Item {
                 }
 
                 // "Always show" checkbox in the bottom-right corner
-                RowLayout {
-                    spacing: Style.padXS()
-
-                    Rectangle {
-                        width: Style.dp(20)
-                        height: Style.dp(20)
-                        radius: Math.min(4, theme.radius)
-                        color: settings && settings.showOverviewOnStartup ? theme.accent : "transparent"
-                        border.width: alwaysShowFocus.activeFocus ? 2 : 1
-                        border.color: alwaysShowFocus.activeFocus ? theme.foreground
-                                    : (settings && settings.showOverviewOnStartup ? theme.accent : theme.border)
-
-                        Text {
-                            anchors.centerIn: parent
-                            visible: settings && settings.showOverviewOnStartup
-                            text: "✔"
-                            color: theme.accentForeground
-                            font.pixelSize: Style.fs(12)
-                            font.bold: true
-                        }
-
-                        MouseArea {
-                            id: alwaysShowFocus
-                            anchors.fill: parent
-                            cursorShape: Qt.PointingHandCursor
-                            activeFocusOnTab: true
-                            onClicked: {
-                                if (settings)
-                                    settings.showOverviewOnStartup = !settings.showOverviewOnStartup;
-                            }
-                            Keys.onSpacePressed: clicked(null)
-                            Keys.onReturnPressed: clicked(null)
-                        }
-                    }
-
-                    Text {
-                        text: qsTr("Always show")
-                        color: theme.foreground
-                        font.pixelSize: Style.fs(13)
-
-                        MouseArea {
-                            anchors.fill: parent
-                            cursorShape: Qt.PointingHandCursor
-                            onClicked: {
-                                if (settings)
-                                    settings.showOverviewOnStartup = !settings.showOverviewOnStartup;
-                            }
-                        }
+                ThemedCheckBox {
+                    text: qsTr("Always show")
+                    checked: settings && settings.showOverviewOnStartup
+                    onToggled: {
+                        if (settings)
+                            settings.showOverviewOnStartup = !settings.showOverviewOnStartup;
                     }
                 }
 
@@ -888,112 +805,9 @@ Item {
         }
     }
 
-    Popup {
+    ReminderPopup {
         id: quickReminderPopup
-        anchors.centerIn: Overlay.overlay
-        width: Math.min(Style.dp(460), root.width - Style.dp(32))
-        padding: Style.padBase()
-        modal: true
-        focus: true
-        closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutside
-
-        background: Rectangle {
-            color: theme.panel
-            border.color: theme.border
-            border.width: 1
-            radius: Math.min(8, theme.radius)
-        }
-
-        contentItem: ColumnLayout {
-            spacing: Style.padSM()
-
-            Text {
-                text: qsTr("Quick Reminder")
-                color: theme.foreground
-                font.pixelSize: Style.fs(16)
-                font.bold: true
-            }
-
-            Flow {
-                Layout.fillWidth: true
-                spacing: Style.padXS()
-                Repeater {
-                    model: ["15m", "30m", "1h", "tomorrow 09:00", "daily 09:00"]
-                    delegate: Chip {
-                        text: modelData
-                        active: quickRemTimeField.text.trim() === modelData
-                        MouseArea {
-                            anchors.fill: parent
-                            cursorShape: Qt.PointingHandCursor
-                            onClicked: quickRemTimeField.text = modelData
-                        }
-                    }
-                }
-            }
-
-            RowLayout {
-                Layout.fillWidth: true
-                spacing: Style.padXS()
-                Field {
-                    id: quickRemTimeField
-                    Layout.fillWidth: true
-                    placeholderText: qsTr("When? (15m, 14:30, tomorrow 9am)")
-                    onAccepted: quickRemMsgField.forceActiveFocus()
-                }
-                FlatButton {
-                    text: qsTr("Date")
-                    implicitHeight: Style.dp(38)
-                    onClicked: {
-                        var m = quickRemTimeField.text.match(/(\d{4}-\d{2}-\d{2})/);
-                        quickRemDatePicker.openWithText(m ? m[1] : "");
-                    }
-                    DatePickerPopup {
-                        id: quickRemDatePicker
-                        y: parent.height + Style.dp(4)
-                        x: parent.width - width
-                        onDatePicked: function(iso) {
-                            quickRemTimeField.text = root.combineDateTime(quickRemTimeField.text, iso, undefined);
-                        }
-                    }
-                }
-                FlatButton {
-                    text: qsTr("Time")
-                    implicitHeight: Style.dp(38)
-                    onClicked: quickRemTimePicker.openWithText(quickRemTimeField.text)
-                    TimePickerPopup {
-                        id: quickRemTimePicker
-                        y: parent.height + Style.dp(4)
-                        x: parent.width - width
-                        onTimePicked: function(t) {
-                            quickRemTimeField.text = root.combineDateTime(quickRemTimeField.text, undefined, t);
-                        }
-                    }
-                }
-            }
-
-            Field {
-                id: quickRemMsgField
-                Layout.fillWidth: true
-                placeholderText: qsTr("Remind me to...")
-                onAccepted: saveQuickRemBtn.clicked()
-            }
-
-            RowLayout {
-                Layout.fillWidth: true
-                Item { Layout.fillWidth: true }
-                FlatButton {
-                    text: qsTr("Cancel")
-                    onClicked: quickReminderPopup.close()
-                }
-                AccentButton {
-                    id: saveQuickRemBtn
-                    text: qsTr("Set Reminder")
-                    onClicked: {
-                        if (reminders.addReminder(quickRemTimeField.text, quickRemMsgField.text))
-                            quickReminderPopup.close();
-                    }
-                }
-            }
-        }
+        title: qsTr("Quick Reminder")
+        presets: ["15m", "30m", "1h", "tomorrow 09:00", "daily 09:00"]
     }
 }
