@@ -1,5 +1,5 @@
 Name:           productivity-hub
-Version:        0.6.0
+Version:        0.7.0
 Release:        1%{?dist}
 Summary:        Unified keyboard-driven productivity hub
 
@@ -48,6 +48,9 @@ install -Dm644 pkgbuild/%{name}.svg %{buildroot}%{_datadir}/icons/hicolor/scalab
 %{_datadir}/icons/hicolor/scalable/apps/%{name}.svg
 
 %changelog
+* Fri Dec 18 2026 G S Kumar <gskumar25792@gmail.com> - 0.7.0-1
+- Persistent timers & --timer-worker daemon, UX polish (Ctrl+K Command Palette, persistent window/zoom, Undo toast, Tasks sort, Notes word count, unified buttons), and Task reminder status/badges
+
 * Fri Dec 18 2026 G S Kumar <gskumar25792@gmail.com> - 0.6.0-1
 - Timers fixes & UX: Pomodoro reset phase fix, wall-clock drift resistance, transition-only status writes, quick chips, +1m/+5m, Clear Finished, Copy Laps, Auto-next
 

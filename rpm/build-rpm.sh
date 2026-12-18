@@ -2,7 +2,7 @@
 set -euo pipefail
 
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-PKG_VER="0.6.0"
+PKG_VER="0.7.0"
 
 "$ROOT_DIR/bin/build"
 
