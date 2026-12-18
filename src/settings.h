@@ -14,6 +14,9 @@ class Settings : public QObject {
     Q_PROPERTY(bool minimizeToTray READ minimizeToTray WRITE setMinimizeToTray NOTIFY minimizeToTrayChanged)
     Q_PROPERTY(bool showOverviewOnStartup READ showOverviewOnStartup WRITE setShowOverviewOnStartup NOTIFY showOverviewOnStartupChanged)
     Q_PROPERTY(bool soundEnabled READ soundEnabled WRITE setSoundEnabled NOTIFY soundEnabledChanged)
+    Q_PROPERTY(int windowWidth READ windowWidth WRITE setWindowWidth NOTIFY windowGeometryChanged)
+    Q_PROPERTY(int windowHeight READ windowHeight WRITE setWindowHeight NOTIFY windowGeometryChanged)
+    Q_PROPERTY(int fontScalePercent READ fontScalePercent WRITE setFontScalePercent NOTIFY fontScalePercentChanged)
 
 public:
     explicit Settings(const QString &appName = QStringLiteral("productivity-hub"),
@@ -40,6 +43,15 @@ public:
     bool soundEnabled() const { return m_soundEnabled; }
     void setSoundEnabled(bool enabled);
 
+    int windowWidth() const { return m_windowWidth; }
+    void setWindowWidth(int w);
+
+    int windowHeight() const { return m_windowHeight; }
+    void setWindowHeight(int h);
+
+    int fontScalePercent() const { return m_fontScalePercent; }
+    void setFontScalePercent(int percent);
+
     static QString defaultDataDir();
 
 signals:
@@ -50,6 +62,8 @@ signals:
     void minimizeToTrayChanged();
     void showOverviewOnStartupChanged();
     void soundEnabledChanged();
+    void windowGeometryChanged();
+    void fontScalePercentChanged();
 
 private:
     void save() const;
@@ -62,4 +76,7 @@ private:
     bool m_minimizeToTray = false;
     bool m_showOverviewOnStartup = false;
     bool m_soundEnabled = true;
+    int m_windowWidth = 1140;
+    int m_windowHeight = 760;
+    int m_fontScalePercent = 100;
 };

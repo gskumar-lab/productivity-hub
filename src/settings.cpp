@@ -17,6 +17,9 @@ Settings::Settings(const QString &appName, QObject *parent)
     m_minimizeToTray = settings.value(QStringLiteral("ui/minimizeToTray"), false).toBool();
     m_showOverviewOnStartup = settings.value(QStringLiteral("ui/showOverviewOnStartup"), false).toBool();
     m_soundEnabled = settings.value(QStringLiteral("notifications/soundEnabled"), true).toBool();
+    m_windowWidth = qBound(820, settings.value(QStringLiteral("ui/windowWidth"), 1140).toInt(), 3840);
+    m_windowHeight = qBound(540, settings.value(QStringLiteral("ui/windowHeight"), 760).toInt(), 2160);
+    m_fontScalePercent = qBound(70, settings.value(QStringLiteral("ui/fontScalePercent"), 100).toInt(), 200);
 }
 
 QString Settings::defaultDataDir()
@@ -97,6 +100,36 @@ void Settings::setSoundEnabled(bool enabled)
     emit soundEnabledChanged();
 }
 
+void Settings::setWindowWidth(int w)
+{
+    const int clamped = qBound(820, w, 3840);
+    if (clamped == m_windowWidth)
+        return;
+    m_windowWidth = clamped;
+    save();
+    emit windowGeometryChanged();
+}
+
+void Settings::setWindowHeight(int h)
+{
+    const int clamped = qBound(540, h, 2160);
+    if (clamped == m_windowHeight)
+        return;
+    m_windowHeight = clamped;
+    save();
+    emit windowGeometryChanged();
+}
+
+void Settings::setFontScalePercent(int percent)
+{
+    const int clamped = qBound(70, percent, 200);
+    if (clamped == m_fontScalePercent)
+        return;
+    m_fontScalePercent = clamped;
+    save();
+    emit fontScalePercentChanged();
+}
+
 void Settings::save() const
 {
     QSettings settings(QSettings::IniFormat, QSettings::UserScope, m_appName, m_appName);
@@ -110,4 +143,7 @@ void Settings::save() const
     settings.setValue(QStringLiteral("ui/minimizeToTray"), m_minimizeToTray);
     settings.setValue(QStringLiteral("ui/showOverviewOnStartup"), m_showOverviewOnStartup);
     settings.setValue(QStringLiteral("notifications/soundEnabled"), m_soundEnabled);
+    settings.setValue(QStringLiteral("ui/windowWidth"), m_windowWidth);
+    settings.setValue(QStringLiteral("ui/windowHeight"), m_windowHeight);
+    settings.setValue(QStringLiteral("ui/fontScalePercent"), m_fontScalePercent);
 }

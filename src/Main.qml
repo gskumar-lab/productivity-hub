@@ -6,13 +6,35 @@ import "Style.js" as Style
 
 ApplicationWindow {
     id: mainWindow
-    width: 1140
-    height: 760
+    width: settings ? settings.windowWidth : 1140
+    height: settings ? settings.windowHeight : 760
     minimumWidth: 820
     minimumHeight: 540
     visible: true
     title: qsTr("Productivity Hub")
     color: theme.darkerBackground
+
+    Component.onCompleted: {
+        if (settings && settings.fontScalePercent !== 100)
+            theme.fontScale = settings.fontScalePercent / 100.0;
+    }
+
+    onWidthChanged: {
+        if (settings && visibility === Window.Windowed && width >= minimumWidth)
+            settings.windowWidth = width;
+    }
+    onHeightChanged: {
+        if (settings && visibility === Window.Windowed && height >= minimumHeight)
+            settings.windowHeight = height;
+    }
+
+    Connections {
+        target: theme
+        function onChanged() {
+            if (settings)
+                settings.fontScalePercent = theme.fontScalePercent;
+        }
+    }
 
     Material.theme: theme.isDark ? Material.Dark : Material.Light
     Material.accent: theme.accent
