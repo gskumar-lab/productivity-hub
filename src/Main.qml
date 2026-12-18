@@ -108,10 +108,10 @@ ApplicationWindow {
     }
 
     function requestQuit() {
-        if (timers.hasRunning || routine.pomoActive) {
+        if (routine.pomoActive) {
             confirmDialog.ask(
-                qsTr("Active Timer Running"),
-                qsTr("A timer or Pomodoro session is currently active. Quit Productivity Hub anyway?"),
+                qsTr("Routine Pomodoro Active"),
+                qsTr("A Routine Pomodoro session is currently active and will stop if you quit. Quit anyway?"),
                 qsTr("Quit"),
                 true
             );
