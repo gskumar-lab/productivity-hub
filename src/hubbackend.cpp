@@ -170,7 +170,7 @@ void HubBackend::refreshDependencies()
     addEntry(QStringLiteral("clipboard"), tr("Quick note copy"), false,
              {QStringLiteral("wl-copy"), QStringLiteral("xclip"), QStringLiteral("xsel")});
     addEntry(QStringLiteral("audio"), tr("Timer & reminder sound"), false,
-             {QStringLiteral("paplay"), QStringLiteral("aplay")});
+             {QStringLiteral("paplay"), QStringLiteral("pw-play"), QStringLiteral("mpv"), QStringLiteral("ogg123")});
     addEntry(QStringLiteral("$EDITOR"), tr("External note editing"), false, {},
              CorePaths::editorExecutable());
 

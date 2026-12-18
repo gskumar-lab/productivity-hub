@@ -13,6 +13,7 @@ class Settings : public QObject {
     Q_PROPERTY(bool autosyncOnStartupAndClose READ autosyncOnStartupAndClose WRITE setAutosyncOnStartupAndClose NOTIFY autosyncOnStartupAndCloseChanged)
     Q_PROPERTY(bool minimizeToTray READ minimizeToTray WRITE setMinimizeToTray NOTIFY minimizeToTrayChanged)
     Q_PROPERTY(bool showOverviewOnStartup READ showOverviewOnStartup WRITE setShowOverviewOnStartup NOTIFY showOverviewOnStartupChanged)
+    Q_PROPERTY(bool soundEnabled READ soundEnabled WRITE setSoundEnabled NOTIFY soundEnabledChanged)
 
 public:
     explicit Settings(const QString &appName = QStringLiteral("productivity-hub"),
@@ -36,6 +37,9 @@ public:
     bool showOverviewOnStartup() const { return m_showOverviewOnStartup; }
     void setShowOverviewOnStartup(bool enabled);
 
+    bool soundEnabled() const { return m_soundEnabled; }
+    void setSoundEnabled(bool enabled);
+
     static QString defaultDataDir();
 
 signals:
@@ -45,6 +49,7 @@ signals:
     void autosyncOnStartupAndCloseChanged();
     void minimizeToTrayChanged();
     void showOverviewOnStartupChanged();
+    void soundEnabledChanged();
 
 private:
     void save() const;
@@ -56,4 +61,5 @@ private:
     bool m_autosyncOnStartupAndClose = true;
     bool m_minimizeToTray = false;
     bool m_showOverviewOnStartup = false;
+    bool m_soundEnabled = true;
 };

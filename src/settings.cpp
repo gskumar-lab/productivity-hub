@@ -16,6 +16,7 @@ Settings::Settings(const QString &appName, QObject *parent)
     m_autosyncOnStartupAndClose = settings.value(QStringLiteral("sync/onStartupAndClose"), true).toBool();
     m_minimizeToTray = settings.value(QStringLiteral("ui/minimizeToTray"), false).toBool();
     m_showOverviewOnStartup = settings.value(QStringLiteral("ui/showOverviewOnStartup"), false).toBool();
+    m_soundEnabled = settings.value(QStringLiteral("notifications/soundEnabled"), true).toBool();
 }
 
 QString Settings::defaultDataDir()
@@ -87,6 +88,15 @@ void Settings::setShowOverviewOnStartup(bool enabled)
     emit showOverviewOnStartupChanged();
 }
 
+void Settings::setSoundEnabled(bool enabled)
+{
+    if (enabled == m_soundEnabled)
+        return;
+    m_soundEnabled = enabled;
+    save();
+    emit soundEnabledChanged();
+}
+
 void Settings::save() const
 {
     QSettings settings(QSettings::IniFormat, QSettings::UserScope, m_appName, m_appName);
@@ -99,4 +109,5 @@ void Settings::save() const
     settings.setValue(QStringLiteral("sync/onStartupAndClose"), m_autosyncOnStartupAndClose);
     settings.setValue(QStringLiteral("ui/minimizeToTray"), m_minimizeToTray);
     settings.setValue(QStringLiteral("ui/showOverviewOnStartup"), m_showOverviewOnStartup);
+    settings.setValue(QStringLiteral("notifications/soundEnabled"), m_soundEnabled);
 }

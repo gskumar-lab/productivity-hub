@@ -9,6 +9,7 @@
 #include <QFileInfo>
 #include <QProcess>
 #include <QSaveFile>
+#include <QSettings>
 #include <QStandardPaths>
 #include <QTimer>
 #include <QVariantMap>
@@ -64,6 +65,11 @@ void Notifier::ensureSessionEnv()
 
 void Notifier::playSound()
 {
+    const QSettings settings(QSettings::IniFormat, QSettings::UserScope,
+                             QStringLiteral("productivity-hub"), QStringLiteral("productivity-hub"));
+    if (!settings.value(QStringLiteral("notifications/soundEnabled"), true).toBool())
+        return;
+
     const QStringList soundPaths{
         QStringLiteral("/usr/share/sounds/freedesktop/stereo/complete.oga"),
         QStringLiteral("/usr/share/sounds/freedesktop/stereo/bell.oga"),

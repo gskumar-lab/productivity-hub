@@ -52,7 +52,7 @@ check_cmd "git (sync)" required git || true
 check_cmd "notify-send (alerts)" optional notify-send || true
 check_cmd "crontab (schedules)" optional crontab || true
 check_cmd "clipboard (wl/xclip)" optional wl-copy xclip xsel || true
-check_cmd "audio (paplay/aplay)" optional paplay aplay || true
+check_cmd "audio (paplay/pw-play)" optional paplay pw-play mpv ogg123 || true
 echo ""
 
 distro=""
