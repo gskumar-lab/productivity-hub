@@ -589,6 +589,15 @@ Item {
                         text: qsTr("Skip (N)")
                         onClicked: routine.skipPomodoroPhase()
                     }
+                    FlatButton {
+                        text: qsTr("Move to Timers")
+                        onClicked: {
+                            var rem = Math.max(60, routine.pomoRemainingSecs);
+                            timers.startPomodoroSecs(rem, 300);
+                            routine.stopPomodoro();
+                            mainWindow.switchTab(3);
+                        }
+                    }
                     Item { Layout.fillWidth: true }
                     FlatButton {
                         text: qsTr("Close (Q)")
