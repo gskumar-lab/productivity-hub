@@ -122,6 +122,14 @@ QString TimersModel::formatTime(int seconds)
         .arg(s, 2, 10, QLatin1Char('0'));
 }
 
+QVariantMap TimersModel::timerLive(int id) const
+{
+    const int idx = findIndex(id);
+    if (idx < 0)
+        return {};
+    return timerToMap(m_timers.at(idx));
+}
+
 QVariantMap TimersModel::timerToMap(const TimerEntry &t)
 {
     QVariantMap map;
@@ -577,8 +585,12 @@ void TimersModel::onTick()
         saveState();
     if (changed || !anyActive)
         updateStatusFiles(stateTransition || !anyActive);
-    if (changed)
+    if (stateTransition || !anyActive) {
         emit timersChanged();
+    } else if (changed) {
+        ++m_tick;
+        emit tickUpdated();
+    }
 }
 
 void TimersModel::saveState() const

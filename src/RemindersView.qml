@@ -220,9 +220,11 @@ Item {
                     clip: true
                     spacing: Style.padXS()
                     model: reminders.activeReminders
+                    ScrollBar.vertical: ScrollBar { policy: ScrollBar.AsNeeded }
 
                     delegate: Rectangle {
-                        width: ListView.view.width
+                        readonly property var live: (reminders.tick >= 0) ? (reminders.reminderLive(modelData.id) || modelData) : modelData
+                        width: ListView.view.width - Style.dp(8)
                         implicitHeight: remRow.implicitHeight + Style.padSM() * 2
                         radius: Math.min(4, theme.radius)
                         color: theme.darkerBackground
@@ -244,7 +246,7 @@ Item {
                             }
 
                             Text {
-                                text: modelData.remainingText
+                                text: live.remainingText || modelData.remainingText
                                 color: theme.accent
                                 font.pixelSize: Style.fs(14)
                                 font.bold: true
@@ -375,9 +377,10 @@ Item {
                     clip: true
                     spacing: Style.padXS()
                     model: reminders.history
+                    ScrollBar.vertical: ScrollBar { policy: ScrollBar.AsNeeded }
 
                     delegate: Rectangle {
-                        width: ListView.view.width
+                        width: ListView.view.width - Style.dp(8)
                         implicitHeight: histRow.implicitHeight + Style.padXS() * 2
                         radius: Math.min(4, theme.radius)
                         color: theme.darkerBackground

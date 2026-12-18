@@ -76,13 +76,15 @@ Item {
         border.width: 1
 
         ScrollView {
+            id: helpScroll
             anchors.fill: parent
             anchors.margins: Style.padXL()
             clip: true
+            ScrollBar.vertical.policy: ScrollBar.AsNeeded
 
             ColumnLayout {
                 id: cardCol
-                width: parent.width
+                width: helpScroll.availableWidth
                 spacing: Style.padBase()
 
             RowLayout {
@@ -113,9 +115,8 @@ Item {
 
             GridLayout {
                 Layout.fillWidth: true
-                columns: 2
+                columns: 1
                 rowSpacing: Style.padSM()
-                columnSpacing: Style.padXL()
 
                 Repeater {
                     model: root.shortcuts
@@ -125,7 +126,7 @@ Item {
                         spacing: Style.padMD()
 
                         Rectangle {
-                            implicitWidth: Math.max(Style.dp(42), keyText.implicitWidth + Style.dp(14))
+                            Layout.preferredWidth: Style.dp(150)
                             implicitHeight: Style.dp(26)
                             radius: Math.min(4, theme.radius)
                             color: theme.darkerBackground
@@ -147,7 +148,7 @@ Item {
                             color: theme.foreground
                             font.pixelSize: Style.fs(13)
                             Layout.fillWidth: true
-                            elide: Text.ElideRight
+                            wrapMode: Text.WordWrap
                         }
                     }
                 }

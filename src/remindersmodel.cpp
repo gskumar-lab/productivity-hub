@@ -350,13 +350,30 @@ void RemindersModel::rebuildRemindersList(qint64 nowEpoch)
     emit remindersChanged();
 }
 
+QVariantMap RemindersModel::reminderLive(int id) const
+{
+    const qint64 nowEpoch = QDateTime::currentSecsSinceEpoch();
+    for (const Job &job : m_jobs) {
+        if (job.id == id) {
+            const qint64 targetEpoch = job.startEpoch + job.secs;
+            const qint64 remaining = qMax<qint64>(0, targetEpoch - nowEpoch);
+            QVariantMap m;
+            m.insert(QStringLiteral("remainingText"), formatRemaining(remaining));
+            m.insert(QStringLiteral("fireAtText"), formatFireAt(targetEpoch));
+            return m;
+        }
+    }
+    return {};
+}
+
 void RemindersModel::tickCountdowns()
 {
     if (m_jobs.isEmpty()) {
         m_refreshTimer.stop();
         return;
     }
-    rebuildRemindersList(QDateTime::currentSecsSinceEpoch());
+    ++m_tick;
+    emit tickUpdated();
 }
 
 void RemindersModel::reload()

@@ -184,14 +184,16 @@ Item {
                         clip: true
                         spacing: Style.padSM()
                         model: timers.activeTimers
+                        ScrollBar.vertical: ScrollBar { policy: ScrollBar.AsNeeded }
 
                         delegate: Rectangle {
-                            width: ListView.view.width
+                            readonly property var live: (timers.tick >= 0) ? (timers.timerLive(modelData.id) || modelData) : modelData
+                            width: ListView.view.width - Style.dp(8)
                             implicitHeight: timerCardCol.implicitHeight + Style.padBase() * 2
                             radius: Math.min(6, theme.radius)
                             color: theme.darkerBackground
-                            border.color: modelData.urgent ? theme.red
-                                        : modelData.paused ? theme.yellow
+                            border.color: live.urgent ? theme.red
+                                        : live.paused ? theme.yellow
                                         : theme.border
                             border.width: 1
 
@@ -212,18 +214,18 @@ Item {
                                         Layout.fillWidth: true
                                     }
                                     Chip {
-                                        visible: modelData.paused || modelData.finished || modelData.urgent
-                                        text: modelData.finished ? qsTr("DONE")
-                                            : modelData.paused ? qsTr("PAUSED")
+                                        visible: live.paused || live.finished || live.urgent
+                                        text: live.finished ? qsTr("DONE")
+                                            : live.paused ? qsTr("PAUSED")
                                             : qsTr("< 10s")
-                                        active: modelData.urgent
+                                        active: live.urgent
                                     }
                                 }
 
                                 Text {
-                                    text: modelData.timeText
-                                    color: modelData.urgent ? theme.red
-                                         : modelData.paused ? theme.yellow
+                                    text: live.timeText || modelData.timeText
+                                    color: live.urgent ? theme.red
+                                         : live.paused ? theme.yellow
                                          : theme.accent
                                     font.pixelSize: Style.fs(32)
                                     font.bold: true
@@ -239,10 +241,10 @@ Item {
                                     border.width: 1
 
                                     Rectangle {
-                                        width: parent.width * modelData.progress
+                                        width: parent.width * (live.progress !== undefined ? live.progress : modelData.progress)
                                         height: parent.height
                                         radius: parent.radius
-                                        color: modelData.urgent ? theme.red : theme.green
+                                        color: live.urgent ? theme.red : theme.green
                                     }
                                 }
 
@@ -387,9 +389,10 @@ Item {
                         clip: true
                         spacing: Style.padXS()
                         model: timers.recentTimers
+                        ScrollBar.vertical: ScrollBar { policy: ScrollBar.AsNeeded }
 
                         delegate: Rectangle {
-                            width: ListView.view.width
+                            width: ListView.view.width - Style.dp(8)
                             implicitHeight: recTimerRow.implicitHeight + Style.padXS() * 2
                             radius: Math.min(4, theme.radius)
                             color: theme.darkerBackground

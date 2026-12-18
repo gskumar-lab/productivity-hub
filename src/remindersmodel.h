@@ -19,6 +19,7 @@ class RemindersModel : public QObject {
     Q_PROPERTY(QVariantList activeReminders READ activeReminders NOTIFY remindersChanged)
     Q_PROPERTY(QVariantList history READ history NOTIFY historyChanged)
     Q_PROPERTY(int missedCount READ missedCount NOTIFY historyChanged)
+    Q_PROPERTY(int tick READ tick NOTIFY tickUpdated)
 
 public:
     explicit RemindersModel(CorePaths *paths, QObject *parent = nullptr);
@@ -26,6 +27,8 @@ public:
     QVariantList activeReminders() const { return m_reminders; }
     QVariantList history() const { return m_history; }
     int missedCount() const;
+    int tick() const { return m_tick; }
+    Q_INVOKABLE QVariantMap reminderLive(int id) const;
 
     Q_INVOKABLE void reload();
     Q_INVOKABLE bool addReminder(const QString &timeExpr, const QString &message);
@@ -49,6 +52,7 @@ public:
 
 signals:
     void remindersChanged();
+    void tickUpdated();
     void historyChanged();
     void reminderFired(const QString &message);
     void errorOccurred(const QString &message);
@@ -84,4 +88,5 @@ private:
     QVariantList m_reminders;
     QVariantList m_history;
     QHash<QString, Job> m_lastSeenJobs;
+    int m_tick = 0;
 };

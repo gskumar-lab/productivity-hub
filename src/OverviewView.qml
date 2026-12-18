@@ -242,8 +242,8 @@ Item {
                                 font.bold: true
                             }
                             Text {
-                                text: timers.activeTimers.length > 0
-                                      ? timers.activeTimers[0].timeText
+                                text: (timers.tick >= 0 && timers.activeTimers.length > 0)
+                                      ? (timers.timerLive(timers.activeTimers[0].id).timeText || timers.activeTimers[0].timeText)
                                       : qsTr("No active timers")
                                 color: theme.muted
                                 font.pixelSize: Style.fs(11)
@@ -281,8 +281,8 @@ Item {
                                 font.bold: true
                             }
                             Text {
-                                text: reminders.activeReminders.length > 0
-                                      ? qsTr("Next in %1").arg(reminders.activeReminders[0].remainingText)
+                                text: (reminders.tick >= 0 && reminders.activeReminders.length > 0)
+                                      ? qsTr("Next in %1").arg(reminders.reminderLive(reminders.activeReminders[0].id).remainingText || reminders.activeReminders[0].remainingText)
                                       : qsTr("None scheduled")
                                 color: theme.muted
                                 font.pixelSize: Style.fs(11)
@@ -677,7 +677,7 @@ Item {
                                             spacing: Style.padSM()
 
                                             Text {
-                                                text: modelData.remainingText
+                                                text: (reminders.tick >= 0) ? (reminders.reminderLive(modelData.id).remainingText || modelData.remainingText) : modelData.remainingText
                                                 color: theme.accent
                                                 font.pixelSize: Style.fs(12)
                                                 font.bold: true
