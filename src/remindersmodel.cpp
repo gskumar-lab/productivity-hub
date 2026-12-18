@@ -753,10 +753,15 @@ int RemindersModel::runWorker(const QString &jobFilePath)
 
     while (true) {
         const qint64 targetEpoch = startEpoch + secs;
-        while (QDateTime::currentSecsSinceEpoch() < targetEpoch) {
+        while (true) {
+            const qint64 rem = targetEpoch - QDateTime::currentSecsSinceEpoch();
+            if (rem <= 0)
+                break;
             if (!QFileInfo::exists(jobFilePath))
                 return 0;
-            QThread::sleep(1);
+            const unsigned long sleepSecs =
+                (rem > 60) ? static_cast<unsigned long>(qMin<qint64>(rem - 30, 30)) : 1;
+            QThread::sleep(sleepSecs);
         }
 
         if (!QFileInfo::exists(jobFilePath))
