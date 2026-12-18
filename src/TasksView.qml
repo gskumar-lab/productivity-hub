@@ -620,7 +620,7 @@ Item {
 
                             Item {
                                 visible: !modelData.done
-                                readonly property var remStatus: (reminders.tick >= 0 && reminders.activeReminders.length >= 0)
+                                readonly property var remStatus: (reminders.activeReminders.length >= 0)
                                     ? reminders.taskReminderStatus(modelData.raw)
                                     : ({ active: false })
                                 implicitWidth: remStatus.active ? taskRemActiveBtn.implicitWidth : taskRemSetBtn.implicitWidth
@@ -630,7 +630,14 @@ Item {
                                     id: taskRemActiveBtn
                                     visible: parent.remStatus.active
                                     active: true
-                                    text: "🔔 " + (parent.remStatus.remainingText || parent.remStatus.fireAtText || "")
+                                    text: {
+                                        if (!parent.remStatus.active)
+                                            return "";
+                                        var live = (reminders.tick >= 0)
+                                            ? reminders.reminderLive(parent.remStatus.id)
+                                            : null;
+                                        return "🔔 " + ((live && live.remainingText) || parent.remStatus.remainingText || parent.remStatus.fireAtText || "");
+                                    }
                                     Accessible.name: qsTr("Open Reminders for %1").arg(modelData.raw)
                                     implicitHeight: Style.dp(28)
                                     onClicked: mainWindow.switchTab(4)

@@ -340,10 +340,11 @@ void TasksModel::reload()
     m_contexts.sort(Qt::CaseInsensitive);
 
     rearmWatcher();
+    rebuildTasksCache();
     emit stateChanged();
 }
 
-QVariantList TasksModel::tasks() const
+void TasksModel::rebuildTasksCache()
 {
     const QDate today = QDate::currentDate();
     QList<TodoItem> filtered;
@@ -403,9 +404,10 @@ QVariantList TasksModel::tasks() const
     });
 
     QVariantList out;
+    out.reserve(filtered.size());
     for (const TodoItem &it : filtered)
         out << todoItemToMap(it, today);
-    return out;
+    m_cachedTasks = out;
 }
 
 QVariantList TasksModel::itemsAsVariant(const QStringList &terms) const
@@ -431,6 +433,7 @@ void TasksModel::setFilterMode(const QString &mode)
     if (m_filterMode == mode)
         return;
     m_filterMode = mode;
+    rebuildTasksCache();
     emit filterChanged();
     emit stateChanged();
 }
@@ -440,6 +443,7 @@ void TasksModel::setProjectFilter(const QString &project)
     if (m_projectFilter == project)
         return;
     m_projectFilter = project;
+    rebuildTasksCache();
     emit filterChanged();
     emit stateChanged();
 }
@@ -449,6 +453,7 @@ void TasksModel::setContextFilter(const QString &context)
     if (m_contextFilter == context)
         return;
     m_contextFilter = context;
+    rebuildTasksCache();
     emit filterChanged();
     emit stateChanged();
 }
@@ -458,6 +463,7 @@ void TasksModel::setSearchQuery(const QString &query)
     if (m_searchQuery == query)
         return;
     m_searchQuery = query;
+    rebuildTasksCache();
     emit filterChanged();
     emit stateChanged();
 }
@@ -468,6 +474,7 @@ void TasksModel::setSortMode(const QString &mode)
     if (m_sortMode == m)
         return;
     m_sortMode = m;
+    rebuildTasksCache();
     emit filterChanged();
     emit stateChanged();
 }
@@ -477,6 +484,7 @@ void TasksModel::setShowHiddenThreshold(bool show)
     if (m_showHiddenThreshold == show)
         return;
     m_showHiddenThreshold = show;
+    rebuildTasksCache();
     emit filterChanged();
     emit stateChanged();
 }

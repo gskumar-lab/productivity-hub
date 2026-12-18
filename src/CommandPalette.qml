@@ -59,11 +59,11 @@ Popup {
 
         var notes = notesModel.notes || [];
         for (var j = 0; j < notes.length; ++j) {
-            (function(n) {
+            (function(relPath) {
                 list.push({
                     kind: "Note",
-                    title: n.relPath || n.title || n.name,
-                    action: function() { root.openNote(n.path); }
+                    title: relPath,
+                    action: function() { root.openNote(relPath); }
                 });
             })(notes[j]);
         }

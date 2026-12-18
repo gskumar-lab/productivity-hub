@@ -59,7 +59,7 @@ public:
 
     explicit TasksModel(CorePaths *paths, GitSync *gitSync = nullptr, QObject *parent = nullptr);
 
-    QVariantList tasks() const;
+    QVariantList tasks() const { return m_cachedTasks; }
     QStringList projects() const { return m_projects; }
     QStringList contexts() const { return m_contexts; }
     int pendingCount() const { return m_pendingCount; }
@@ -145,6 +145,7 @@ private:
     bool saveLines(const QStringList &lines, QString *err = nullptr);
     QStringList readTodoLines() const;
     void rearmWatcher();
+    void rebuildTasksCache();
     void triggerSync();
     bool writeSortedChecklist(const QString &filePath, const QStringList &rawLines);
 
@@ -154,6 +155,7 @@ private:
     QTimer m_watchDebounce;
 
     QList<TodoItem> m_items;
+    QVariantList m_cachedTasks;
     QStringList m_projects;
     QStringList m_contexts;
     int m_pendingCount = 0;
