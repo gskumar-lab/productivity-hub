@@ -28,6 +28,7 @@ class TasksModel : public QObject {
     Q_PROPERTY(QString projectFilter READ projectFilter WRITE setProjectFilter NOTIFY filterChanged)
     Q_PROPERTY(QString contextFilter READ contextFilter WRITE setContextFilter NOTIFY filterChanged)
     Q_PROPERTY(QString searchQuery READ searchQuery WRITE setSearchQuery NOTIFY filterChanged)
+    Q_PROPERTY(QString sortMode READ sortMode WRITE setSortMode NOTIFY filterChanged)
     Q_PROPERTY(bool showHiddenThreshold READ showHiddenThreshold WRITE setShowHiddenThreshold NOTIFY filterChanged)
 
     // Checklists
@@ -74,6 +75,8 @@ public:
     void setContextFilter(const QString &context);
     QString searchQuery() const { return m_searchQuery; }
     void setSearchQuery(const QString &query);
+    QString sortMode() const { return m_sortMode; }
+    void setSortMode(const QString &mode);
     bool showHiddenThreshold() const { return m_showHiddenThreshold; }
     void setShowHiddenThreshold(bool show);
 
@@ -159,6 +162,7 @@ private:
     int m_completedCount = 0;
 
     QString m_filterMode = QStringLiteral("pending");
+    QString m_sortMode = QStringLiteral("priority");
     QString m_projectFilter;
     QString m_contextFilter;
     QString m_searchQuery;

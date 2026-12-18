@@ -343,7 +343,7 @@ Item {
                             text: notesModel.currentNotePath !== ""
                                   ? notesModel.currentNotePath + (root.noteDirty ? " *" : "")
                                   : qsTr("Select a note")
-                            color: theme.foreground
+                            color: root.noteDirty ? theme.yellow : theme.foreground
                             font.pixelSize: Style.fs(14)
                             font.bold: true
                             elide: Text.ElideMiddle
@@ -528,6 +528,33 @@ Item {
                                     }
                                 }
                             }
+                        }
+                    }
+
+                    RowLayout {
+                        visible: notesModel.currentNotePath !== ""
+                        Layout.fillWidth: true
+                        spacing: Style.padSM()
+
+                        Text {
+                            text: {
+                                var txt = editorArea.text || "";
+                                var trimmed = txt.trim();
+                                var words = trimmed === "" ? 0 : trimmed.split(/\s+/).length;
+                                var lines = txt === "" ? 0 : txt.split("\n").length;
+                                return qsTr("%1 words  ·  %2 lines  ·  %3 chars")
+                                    .arg(words).arg(lines).arg(txt.length);
+                            }
+                            color: theme.muted
+                            font.pixelSize: Style.fs(11)
+                            Layout.fillWidth: true
+                        }
+
+                        Text {
+                            text: root.noteDirty ? qsTr("● Unsaved changes") : qsTr("Saved")
+                            color: root.noteDirty ? theme.yellow : theme.green
+                            font.pixelSize: Style.fs(11)
+                            font.bold: root.noteDirty
                         }
                     }
 

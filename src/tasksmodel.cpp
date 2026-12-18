@@ -380,9 +380,17 @@ QVariantList TasksModel::tasks() const
         filtered << it;
     }
 
-    std::sort(filtered.begin(), filtered.end(), [](const TodoItem &a, const TodoItem &b) {
+    std::sort(filtered.begin(), filtered.end(), [this](const TodoItem &a, const TodoItem &b) {
         if (a.done != b.done)
             return !a.done;
+        if (m_sortMode == QStringLiteral("due")) {
+            if (!a.due.isEmpty() && !b.due.isEmpty() && a.due != b.due)
+                return a.due < b.due;
+            if (a.due.isEmpty() != b.due.isEmpty())
+                return !a.due.isEmpty();
+        } else if (m_sortMode == QStringLiteral("recent")) {
+            return a.lineNumber > b.lineNumber;
+        }
         if (!a.priority.isEmpty() && !b.priority.isEmpty() && a.priority != b.priority)
             return a.priority < b.priority;
         if (a.priority.isEmpty() != b.priority.isEmpty())
@@ -450,6 +458,16 @@ void TasksModel::setSearchQuery(const QString &query)
     if (m_searchQuery == query)
         return;
     m_searchQuery = query;
+    emit filterChanged();
+    emit stateChanged();
+}
+
+void TasksModel::setSortMode(const QString &mode)
+{
+    const QString m = mode.trimmed().toLower();
+    if (m_sortMode == m)
+        return;
+    m_sortMode = m;
     emit filterChanged();
     emit stateChanged();
 }

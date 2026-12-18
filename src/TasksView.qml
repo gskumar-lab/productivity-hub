@@ -404,10 +404,25 @@ Item {
                         }
 
                         Field {
-                            width: Math.max(Style.dp(220), filterFlow.width * 0.30)
+                            width: Math.max(Style.dp(200), filterFlow.width * 0.25)
                             placeholderText: qsTr("Search tasks, +projects, @contexts...")
                             text: tasksModel.searchQuery
                             onTextChanged: tasksModel.searchQuery = text
+                        }
+
+                        ThemedComboBox {
+                            Layout.preferredWidth: Style.dp(140)
+                            implicitHeight: Style.dp(38)
+                            textRole: "label"
+                            valueRole: "value"
+                            model: [
+                                { value: "priority", label: qsTr("Sort: Priority") },
+                                { value: "due", label: qsTr("Sort: Due Date") },
+                                { value: "recent", label: qsTr("Sort: Recent") }
+                            ]
+                            currentIndex: tasksModel.sortMode === "due" ? 1
+                                        : tasksModel.sortMode === "recent" ? 2 : 0
+                            onActivated: tasksModel.sortMode = currentValue
                         }
                     }
 
