@@ -9,6 +9,18 @@ Item {
     signal openTab(int tabIndex)
     signal dismissOverview()
     signal openQuickNote()
+    readonly property bool modalOpen: quickReminderPopup.visible
+
+    function combineDateTime(existingExpr, pickedDate, pickedTime) {
+        var cur = (existingExpr || "").trim();
+        var dateMatch = cur.match(/^(\d{4}-\d{2}-\d{2}|today|tomorrow)\b/i);
+        var timeMatch = cur.match(/(\d{1,2}:\d{2}(?:\s*[ap]m)?)/i);
+        var d = pickedDate !== undefined ? pickedDate : (dateMatch ? dateMatch[1] : "");
+        var t = pickedTime !== undefined ? pickedTime : (timeMatch ? timeMatch[1] : "09:00");
+        if (t === "")
+            return d;
+        return d !== "" ? (d + " " + t) : t;
+    }
 
     function priorityColor(prio) {
         if (prio === "A") return theme.red;
@@ -39,7 +51,7 @@ Item {
                 spacing: Style.padSM()
 
                 ColumnLayout {
-                    width: Math.max(Style.dp(240), headerFlow.width - Style.dp(280))
+                    width: Math.max(Style.dp(220), headerFlow.width - Style.dp(430))
                     spacing: 2
 
                     Text {
@@ -60,6 +72,16 @@ Item {
                 AccentButton {
                     text: qsTr("+ Quick Note")
                     onClicked: root.openQuickNote()
+                }
+
+                FlatButton {
+                    text: qsTr("+ Quick Reminder")
+                    onClicked: {
+                        quickRemTimeField.text = "15m";
+                        quickRemMsgField.text = "";
+                        quickReminderPopup.open();
+                        quickRemMsgField.forceActiveFocus();
+                    }
                 }
 
                 FlatButton {
@@ -868,6 +890,115 @@ Item {
                 AccentButton {
                     text: qsTr("Open Workspace →")
                     onClicked: root.dismissOverview()
+                }
+            }
+        }
+    }
+
+    Popup {
+        id: quickReminderPopup
+        anchors.centerIn: Overlay.overlay
+        width: Math.min(Style.dp(460), root.width - Style.dp(32))
+        padding: Style.padBase()
+        modal: true
+        focus: true
+        closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutside
+
+        background: Rectangle {
+            color: theme.panel
+            border.color: theme.border
+            border.width: 1
+            radius: Math.min(8, theme.radius)
+        }
+
+        contentItem: ColumnLayout {
+            spacing: Style.padSM()
+
+            Text {
+                text: qsTr("Quick Reminder")
+                color: theme.foreground
+                font.pixelSize: Style.fs(16)
+                font.bold: true
+            }
+
+            Flow {
+                Layout.fillWidth: true
+                spacing: Style.padXS()
+                Repeater {
+                    model: ["15m", "30m", "1h", "tomorrow 09:00", "daily 09:00"]
+                    delegate: Chip {
+                        text: modelData
+                        active: quickRemTimeField.text.trim() === modelData
+                        MouseArea {
+                            anchors.fill: parent
+                            cursorShape: Qt.PointingHandCursor
+                            onClicked: quickRemTimeField.text = modelData
+                        }
+                    }
+                }
+            }
+
+            RowLayout {
+                Layout.fillWidth: true
+                spacing: Style.padXS()
+                Field {
+                    id: quickRemTimeField
+                    Layout.fillWidth: true
+                    placeholderText: qsTr("When? (15m, 14:30, tomorrow 9am)")
+                    onAccepted: quickRemMsgField.forceActiveFocus()
+                }
+                FlatButton {
+                    text: qsTr("Date")
+                    implicitHeight: Style.dp(38)
+                    onClicked: {
+                        var m = quickRemTimeField.text.match(/(\d{4}-\d{2}-\d{2})/);
+                        quickRemDatePicker.openWithText(m ? m[1] : "");
+                    }
+                    DatePickerPopup {
+                        id: quickRemDatePicker
+                        y: parent.height + Style.dp(4)
+                        x: parent.width - width
+                        onDatePicked: function(iso) {
+                            quickRemTimeField.text = root.combineDateTime(quickRemTimeField.text, iso, undefined);
+                        }
+                    }
+                }
+                FlatButton {
+                    text: qsTr("Time")
+                    implicitHeight: Style.dp(38)
+                    onClicked: quickRemTimePicker.openWithText(quickRemTimeField.text)
+                    TimePickerPopup {
+                        id: quickRemTimePicker
+                        y: parent.height + Style.dp(4)
+                        x: parent.width - width
+                        onTimePicked: function(t) {
+                            quickRemTimeField.text = root.combineDateTime(quickRemTimeField.text, undefined, t);
+                        }
+                    }
+                }
+            }
+
+            Field {
+                id: quickRemMsgField
+                Layout.fillWidth: true
+                placeholderText: qsTr("Remind me to...")
+                onAccepted: saveQuickRemBtn.clicked()
+            }
+
+            RowLayout {
+                Layout.fillWidth: true
+                Item { Layout.fillWidth: true }
+                FlatButton {
+                    text: qsTr("Cancel")
+                    onClicked: quickReminderPopup.close()
+                }
+                AccentButton {
+                    id: saveQuickRemBtn
+                    text: qsTr("Set Reminder")
+                    onClicked: {
+                        if (reminders.addReminder(quickRemTimeField.text, quickRemMsgField.text))
+                            quickReminderPopup.close();
+                    }
                 }
             }
         }

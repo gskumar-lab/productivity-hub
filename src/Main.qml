@@ -54,7 +54,7 @@ ApplicationWindow {
                                           || quickNotePopup.visible || reminderAlertPopup.visible
                                           || routineView.modalOpen || tasksView.modalOpen
                                           || notesView.modalOpen || timersView.modalOpen
-                                          || remindersView.modalOpen
+                                          || remindersView.modalOpen || overviewView.modalOpen
     readonly property bool shortcutBlocked: textInputFocused || modalDialogOpen
 
     function switchTab(index) {
