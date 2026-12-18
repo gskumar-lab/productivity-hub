@@ -8,8 +8,9 @@ Item {
     property string message: ""
     property bool isError: false
     property bool bannerVisible: false
+    property var queue: []
 
-    function show(msg, durationMs, error) {
+    function displayNow(msg, durationMs, error) {
         message = msg;
         isError = !!error;
         bannerVisible = true;
@@ -17,14 +18,51 @@ Item {
         toastTimer.restart();
     }
 
+    function show(msg, durationMs, error) {
+        if (!msg || msg === "")
+            return;
+        if (!bannerVisible) {
+            displayNow(msg, durationMs, error);
+            return;
+        }
+        if (message === msg) {
+            toastTimer.restart();
+            return;
+        }
+        var q = queue.slice();
+        if (q.length > 0 && q[q.length - 1].msg === msg)
+            return;
+        if (!!error && !isError) {
+            q.unshift({ msg: message, durationMs: toastTimer.interval, error: isError });
+            queue = q.slice(0, 5);
+            displayNow(msg, durationMs, error);
+            return;
+        }
+        if (q.length < 5) {
+            q.push({ msg: msg, durationMs: durationMs, error: !!error });
+            queue = q;
+        }
+    }
+
+    function showNextOrHide() {
+        if (queue.length > 0) {
+            var q = queue.slice();
+            var next = q.shift();
+            queue = q;
+            displayNow(next.msg, next.durationMs, next.error);
+        } else {
+            bannerVisible = false;
+            toastTimer.stop();
+        }
+    }
+
     function hide() {
-        bannerVisible = false;
-        toastTimer.stop();
+        showNextOrHide();
     }
 
     Timer {
         id: toastTimer
-        onTriggered: root.bannerVisible = false
+        onTriggered: root.showNextOrHide()
     }
 
     clip: true
