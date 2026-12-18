@@ -387,6 +387,14 @@ private slots:
         RemindersModel reminders(&paths);
         QCOMPARE(reminders.activeReminders().size(), 0);
         QVERIFY(!QFileInfo::exists(paths.remindersDir() + QStringLiteral("/reminder_stale.job")));
+        QCOMPARE(reminders.history().size(), 1);
+        QCOMPARE(reminders.missedCount(), 1);
+        QCOMPARE(reminders.history().first().toMap().value(QStringLiteral("message")).toString(),
+                 QStringLiteral("Stale test"));
+        reminders.acknowledgeMissed();
+        QCOMPARE(reminders.missedCount(), 0);
+        reminders.clearHistory();
+        QCOMPARE(reminders.history().size(), 0);
     }
 
     void notesVaultSearchTagsAndQuickNotes()

@@ -6,6 +6,9 @@
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
+#include <QJsonArray>
+#include <QJsonDocument>
+#include <QJsonObject>
 #include <QLocale>
 #include <QProcess>
 #include <QRegularExpression>
@@ -13,6 +16,7 @@
 #include <QThread>
 #include <QTime>
 #include <QVariantMap>
+#include <algorithm>
 #include <climits>
 #include <csignal>
 #include <sys/types.h>
@@ -23,7 +27,7 @@ RemindersModel::RemindersModel(CorePaths *paths, QObject *parent)
 {
     connect(&m_watcher, &QFileSystemWatcher::directoryChanged, this, &RemindersModel::reload);
     m_refreshTimer.setInterval(1000);
-    connect(&m_refreshTimer, &QTimer::timeout, this, &RemindersModel::reload);
+    connect(&m_refreshTimer, &QTimer::timeout, this, &RemindersModel::tickCountdowns);
 
     if (m_paths) {
         connect(m_paths, &CorePaths::pathsChanged, this, &RemindersModel::reload);
@@ -131,6 +135,137 @@ bool RemindersModel::parseReminderTime(const QString &rawInput, int *secsOut, QS
     return false;
 }
 
+QString RemindersModel::formatFireAt(qint64 targetEpoch)
+{
+    const QDateTime dt = QDateTime::fromSecsSinceEpoch(targetEpoch);
+    const QDate today = QDate::currentDate();
+    if (dt.date() == today)
+        return dt.toString(QStringLiteral("HH:mm"));
+    if (dt.date() == today.addDays(1))
+        return tr("Tomorrow %1").arg(dt.toString(QStringLiteral("HH:mm")));
+    return dt.toString(QStringLiteral("MMM d HH:mm"));
+}
+
+void RemindersModel::appendHistoryToDir(const QString &remindersDir, const QString &message,
+                                        qint64 firedAtEpoch, const QString &status,
+                                        const QString &recurrence)
+{
+    if (remindersDir.isEmpty() || message.isEmpty())
+        return;
+
+    const QString histPath = remindersDir + QStringLiteral("/history.json");
+    QJsonArray arr;
+    QFile f(histPath);
+    if (f.open(QIODevice::ReadOnly)) {
+        const QJsonDocument doc = QJsonDocument::fromJson(f.readAll());
+        if (doc.isArray())
+            arr = doc.array();
+        f.close();
+    }
+
+    QJsonObject obj;
+    obj.insert(QStringLiteral("message"), message);
+    obj.insert(QStringLiteral("firedAt"), firedAtEpoch);
+    obj.insert(QStringLiteral("status"), status);
+    if (!recurrence.isEmpty())
+        obj.insert(QStringLiteral("recurrence"), recurrence);
+    arr.prepend(obj);
+
+    while (arr.size() > 50)
+        arr.removeLast();
+
+    CorePaths::writeFileAtomically(histPath, QJsonDocument(arr).toJson(QJsonDocument::Compact));
+}
+
+int RemindersModel::missedCount() const
+{
+    int count = 0;
+    for (const QVariant &v : m_history) {
+        if (v.toMap().value(QStringLiteral("status")).toString() == QStringLiteral("missed"))
+            ++count;
+    }
+    return count;
+}
+
+void RemindersModel::loadHistory()
+{
+    if (!m_paths)
+        return;
+    const QString histPath = m_paths->remindersDir() + QStringLiteral("/history.json");
+    QVariantList list;
+    QFile f(histPath);
+    if (f.open(QIODevice::ReadOnly)) {
+        const QJsonDocument doc = QJsonDocument::fromJson(f.readAll());
+        if (doc.isArray()) {
+            const QJsonArray arr = doc.array();
+            for (const QJsonValue &val : arr) {
+                const QJsonObject obj = val.toObject();
+                const qint64 firedAt = obj.value(QStringLiteral("firedAt")).toInteger();
+                QVariantMap m;
+                m.insert(QStringLiteral("message"), obj.value(QStringLiteral("message")).toString());
+                m.insert(QStringLiteral("firedAt"), firedAt);
+                m.insert(QStringLiteral("firedAtText"),
+                         QDateTime::fromSecsSinceEpoch(firedAt).toString(QStringLiteral("MMM d, HH:mm")));
+                m.insert(QStringLiteral("status"), obj.value(QStringLiteral("status")).toString());
+                m.insert(QStringLiteral("recurrence"), obj.value(QStringLiteral("recurrence")).toString());
+                list << m;
+            }
+        }
+        f.close();
+    }
+    m_history = list;
+    emit historyChanged();
+}
+
+void RemindersModel::saveHistory(const QVariantList &entries) const
+{
+    if (!m_paths)
+        return;
+    QJsonArray arr;
+    for (const QVariant &v : entries) {
+        const QVariantMap m = v.toMap();
+        QJsonObject obj;
+        obj.insert(QStringLiteral("message"), m.value(QStringLiteral("message")).toString());
+        obj.insert(QStringLiteral("firedAt"), m.value(QStringLiteral("firedAt")).toLongLong());
+        obj.insert(QStringLiteral("status"), m.value(QStringLiteral("status")).toString());
+        const QString rec = m.value(QStringLiteral("recurrence")).toString();
+        if (!rec.isEmpty())
+            obj.insert(QStringLiteral("recurrence"), rec);
+        arr.append(obj);
+    }
+    CorePaths::writeFileAtomically(m_paths->remindersDir() + QStringLiteral("/history.json"),
+                                   QJsonDocument(arr).toJson(QJsonDocument::Compact));
+}
+
+void RemindersModel::rebuildRemindersList(qint64 nowEpoch)
+{
+    m_reminders.clear();
+    for (const Job &job : m_jobs) {
+        const qint64 targetEpoch = job.startEpoch + job.secs;
+        const qint64 remaining = qMax<qint64>(0, targetEpoch - nowEpoch);
+        QVariantMap m;
+        m.insert(QStringLiteral("id"), job.id);
+        m.insert(QStringLiteral("remainingSecs"), remaining);
+        m.insert(QStringLiteral("remainingText"), formatRemaining(remaining));
+        m.insert(QStringLiteral("targetEpoch"), targetEpoch);
+        m.insert(QStringLiteral("fireAtText"), formatFireAt(targetEpoch));
+        m.insert(QStringLiteral("message"), job.message);
+        m.insert(QStringLiteral("recurrence"), job.recurrence);
+        m.insert(QStringLiteral("pid"), job.pid);
+        m_reminders << m;
+    }
+    emit remindersChanged();
+}
+
+void RemindersModel::tickCountdowns()
+{
+    if (m_jobs.isEmpty()) {
+        m_refreshTimer.stop();
+        return;
+    }
+    rebuildRemindersList(QDateTime::currentSecsSinceEpoch());
+}
+
 void RemindersModel::reload()
 {
     if (!m_paths)
@@ -144,13 +279,14 @@ void RemindersModel::reload()
         m_watcher.addPath(dirPath);
     }
 
+    const QHash<QString, Job> previousJobs = m_lastSeenJobs;
     m_jobs.clear();
-    m_reminders.clear();
 
     QDir dir(dirPath);
     const QStringList files = dir.entryList({QStringLiteral("*.job")}, QDir::Files, QDir::Name);
     const qint64 nowEpoch = QDateTime::currentSecsSinceEpoch();
-    int idx = 1;
+    QHash<QString, Job> currentJobs;
+    bool historyDirty = false;
 
     for (const QString &fileName : files) {
         const QString fullPath = dir.filePath(fileName);
@@ -161,6 +297,7 @@ void RemindersModel::reload()
         const QString secsStr = QString::fromUtf8(f.readLine()).trimmed();
         const QString pidStr = QString::fromUtf8(f.readLine()).trimmed();
         const QString msg = QString::fromUtf8(f.readLine()).trimmed();
+        const QString rec = f.atEnd() ? QString() : QString::fromUtf8(f.readLine()).trimmed();
         f.close();
 
         bool okStart = false, okSecs = false, okPid = false;
@@ -168,32 +305,71 @@ void RemindersModel::reload()
         const qint64 secs = secsStr.toLongLong(&okSecs);
         const qint64 pid = pidStr.toLongLong(&okPid);
 
-        const bool startingUp = (pid == 0 && (nowEpoch - startEpoch) >= 0 && (nowEpoch - startEpoch) < 10);
-        if (!okStart || !okSecs || !okPid || (!startingUp && !isPidAlive(pid))) {
+        if (!okStart || !okSecs || !okPid || secs <= 0 || msg.isEmpty()) {
             QFile::remove(fullPath);
             continue;
         }
 
-        const qint64 remaining = qMax<qint64>(0, secs - (nowEpoch - startEpoch));
-        Job job{idx, fullPath, startEpoch, secs, pid, msg};
-        m_jobs << job;
+        const qint64 targetEpoch = startEpoch + secs;
+        const bool startingUp = (pid == 0 && (nowEpoch - startEpoch) >= 0 && (nowEpoch - startEpoch) < 10);
+        qint64 effectivePid = pid;
 
-        QVariantMap m;
-        m.insert(QStringLiteral("id"), idx);
-        m.insert(QStringLiteral("remainingSecs"), remaining);
-        m.insert(QStringLiteral("remainingText"), formatRemaining(remaining));
-        m.insert(QStringLiteral("message"), msg);
-        m.insert(QStringLiteral("pid"), pid);
-        m_reminders << m;
-        ++idx;
+        if (!startingUp && !isPidAlive(pid)) {
+            if (targetEpoch > nowEpoch) {
+                // Future reminder whose worker died (e.g. reboot): re-spawn worker transparently.
+                const QString exe = QCoreApplication::applicationFilePath();
+                qint64 newPid = 0;
+                if (QProcess::startDetached(exe, {QStringLiteral("--reminder-worker"), fullPath},
+                                            QString(), &newPid) && newPid > 0) {
+                    effectivePid = newPid;
+                    QString payload = QStringLiteral("%1\n%2\n%3\n%4\n")
+                                          .arg(startEpoch).arg(secs).arg(newPid).arg(msg);
+                    if (!rec.isEmpty())
+                        payload += rec + QLatin1Char('\n');
+                    CorePaths::writeFileAtomically(fullPath, payload.toUtf8());
+                } else {
+                    continue;
+                }
+            } else {
+                QFile::remove(fullPath);
+                appendHistoryToDir(dirPath, msg, targetEpoch, QStringLiteral("missed"), rec);
+                historyDirty = true;
+                continue;
+            }
+        }
+
+        Job job{0, fullPath, startEpoch, secs, effectivePid, msg, rec};
+        m_jobs << job;
+        currentJobs.insert(fullPath, job);
     }
+
+    // Sort active reminders by soonest target time first.
+    std::sort(m_jobs.begin(), m_jobs.end(), [](const Job &a, const Job &b) {
+        return (a.startEpoch + a.secs) < (b.startEpoch + b.secs);
+    });
+    for (int i = 0; i < m_jobs.size(); ++i)
+        m_jobs[i].id = i + 1;
+
+    // Detect reminders that fired and were removed by their worker while UI was open.
+    for (auto it = previousJobs.constBegin(); it != previousJobs.constEnd(); ++it) {
+        if (!currentJobs.contains(it.key())) {
+            const Job &old = it.value();
+            if (old.startEpoch + old.secs <= nowEpoch + 2) {
+                emit reminderFired(old.message);
+                historyDirty = true;
+            }
+        }
+    }
+    m_lastSeenJobs = currentJobs;
 
     if (m_jobs.isEmpty())
         m_refreshTimer.stop();
     else if (!m_refreshTimer.isActive())
         m_refreshTimer.start();
 
-    emit remindersChanged();
+    rebuildRemindersList(nowEpoch);
+    if (historyDirty || m_history.isEmpty())
+        loadHistory();
 }
 
 bool RemindersModel::addReminder(const QString &timeExpr, const QString &message)
@@ -278,6 +454,7 @@ bool RemindersModel::cancelReminder(int id)
 {
     for (const Job &job : m_jobs) {
         if (job.id == id) {
+            m_lastSeenJobs.remove(job.filePath);
             if (job.pid > 0)
                 ::kill(static_cast<pid_t>(job.pid), SIGTERM);
             QFile::remove(job.filePath);
@@ -293,6 +470,120 @@ bool RemindersModel::cancelReminder(int id)
     }
     emit errorOccurred(tr("Invalid reminder ID: %1").arg(id));
     return false;
+}
+
+bool RemindersModel::extendReminder(int id, int minutes)
+{
+    if (!m_paths || minutes <= 0)
+        return false;
+
+    for (const Job &job : m_jobs) {
+        if (job.id == id) {
+            const qint64 nowEpoch = QDateTime::currentSecsSinceEpoch();
+            const qint64 baseTarget = qMax(nowEpoch, job.startEpoch + job.secs);
+            const qint64 newTarget = baseTarget + static_cast<qint64>(minutes) * 60;
+            const qint64 newSecs = qMax<qint64>(1, newTarget - nowEpoch);
+
+            m_lastSeenJobs.remove(job.filePath);
+            if (job.pid > 0)
+                ::kill(static_cast<pid_t>(job.pid), SIGTERM);
+
+            QString initPayload = QStringLiteral("%1\n%2\n0\n%3\n")
+                                      .arg(nowEpoch).arg(newSecs).arg(job.message);
+            if (!job.recurrence.isEmpty())
+                initPayload += job.recurrence + QLatin1Char('\n');
+            CorePaths::writeFileAtomically(job.filePath, initPayload.toUtf8());
+
+            qint64 newPid = 0;
+            const QString exe = QCoreApplication::applicationFilePath();
+            if (!QProcess::startDetached(exe, {QStringLiteral("--reminder-worker"), job.filePath},
+                                         QString(), &newPid)) {
+                emit errorOccurred(tr("Failed to reschedule reminder worker."));
+                return false;
+            }
+            if (newPid > 0) {
+                QString payload = QStringLiteral("%1\n%2\n%3\n%4\n")
+                                      .arg(nowEpoch).arg(newSecs).arg(newPid).arg(job.message);
+                if (!job.recurrence.isEmpty())
+                    payload += job.recurrence + QLatin1Char('\n');
+                CorePaths::writeFileAtomically(job.filePath, payload.toUtf8());
+            }
+
+            emit notice(tr("Extended reminder [%1] by %2m (fires at %3).")
+                            .arg(id).arg(minutes).arg(formatFireAt(newTarget)));
+            reload();
+            return true;
+        }
+    }
+    emit errorOccurred(tr("Invalid reminder ID: %1").arg(id));
+    return false;
+}
+
+bool RemindersModel::updateReminder(int id, const QString &timeExpr, const QString &message)
+{
+    if (!m_paths)
+        return false;
+
+    int secs = 0;
+    QString label;
+    if (!parseReminderTime(timeExpr, &secs, &label) || secs <= 0) {
+        emit errorOccurred(tr("Invalid time format: '%1'").arg(timeExpr.trimmed()));
+        return false;
+    }
+
+    QString cleanMsg = message.trimmed();
+    cleanMsg.replace(QLatin1Char('\r'), QString());
+    cleanMsg.replace(QLatin1Char('\n'), QStringLiteral(" - "));
+    if (cleanMsg.isEmpty()) {
+        emit errorOccurred(tr("Reminder message cannot be empty."));
+        return false;
+    }
+
+    for (const Job &job : m_jobs) {
+        if (job.id == id) {
+            m_lastSeenJobs.remove(job.filePath);
+            if (job.pid > 0)
+                ::kill(static_cast<pid_t>(job.pid), SIGTERM);
+            QFile::remove(job.filePath);
+            break;
+        }
+    }
+    return addReminder(timeExpr, cleanMsg);
+}
+
+bool RemindersModel::rerunHistory(int index)
+{
+    if (index < 0 || index >= m_history.size())
+        return false;
+    const QVariantMap m = m_history.at(index).toMap();
+    const QString msg = m.value(QStringLiteral("message")).toString();
+    const QString rec = m.value(QStringLiteral("recurrence")).toString();
+    return addReminder(rec.isEmpty() ? QStringLiteral("10m") : rec, msg);
+}
+
+void RemindersModel::clearHistory()
+{
+    m_history.clear();
+    if (m_paths)
+        QFile::remove(m_paths->remindersDir() + QStringLiteral("/history.json"));
+    emit historyChanged();
+}
+
+void RemindersModel::acknowledgeMissed()
+{
+    bool changed = false;
+    for (int i = 0; i < m_history.size(); ++i) {
+        QVariantMap m = m_history.at(i).toMap();
+        if (m.value(QStringLiteral("status")).toString() == QStringLiteral("missed")) {
+            m.insert(QStringLiteral("status"), QStringLiteral("acknowledged"));
+            m_history[i] = m;
+            changed = true;
+        }
+    }
+    if (changed) {
+        saveHistory(m_history);
+        emit historyChanged();
+    }
 }
 
 QStringList RemindersModel::listLines() const
@@ -363,6 +654,11 @@ int RemindersModel::runWorker(const QString &jobFilePath)
 
         if (!QFileInfo::exists(jobFilePath))
             return 0;
+
+        appendHistoryToDir(QFileInfo(jobFilePath).dir().absolutePath(),
+                           msg,
+                           QDateTime::currentSecsSinceEpoch(),
+                           QStringLiteral("fired"));
 
         Notifier::playSound();
         const QString action = Notifier::sendWithActions(
