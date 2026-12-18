@@ -8,10 +8,24 @@ Item {
 
     property bool activeTab: false
     property int pendingCancelId: -1
-    readonly property bool modalOpen: confirmCancelReminder.visible
+    property int editingId: -1
+    readonly property bool modalOpen: confirmCancelReminder.visible || editPopup.visible || remDatePicker.visible
 
     function focusInput() {
         timeField.forceActiveFocus();
+    }
+
+    function applyPickedDate(iso) {
+        if (!iso || iso === "")
+            return;
+        var cur = timeField.text.trim();
+        var timeMatch = cur.match(/(\d{1,2}:\d{2}(?:\s*[ap]m)?)/i);
+        var timePart = timeMatch ? timeMatch[1] : "09:00";
+        timeField.text = iso + " " + timePart;
+        if (msgField.text.trim() === "")
+            msgField.forceActiveFocus();
+        else
+            timeField.forceActiveFocus();
     }
 
     ColumnLayout {
@@ -56,13 +70,30 @@ Item {
 
                     Field {
                         id: timeField
-                        Layout.preferredWidth: Style.dp(240)
-                        placeholderText: qsTr("When? (15m, 2h, 45, 14:30, or k1)")
+                        Layout.preferredWidth: Style.dp(270)
+                        placeholderText: qsTr("When? (15m, 14:30, tomorrow 9am, daily 9:00)")
                         onAccepted: {
                             if (timeField.text.trim().toLowerCase().match(/^k\d+$/))
                                 setReminderBtn.clicked();
                             else
                                 msgField.forceActiveFocus();
+                        }
+                    }
+
+                    FlatButton {
+                        id: datePickBtn
+                        text: qsTr("Date")
+                        implicitHeight: Style.dp(38)
+                        onClicked: {
+                            var m = timeField.text.match(/(\d{4}-\d{2}-\d{2})/);
+                            remDatePicker.x = 0;
+                            remDatePicker.y = datePickBtn.height + Style.dp(4);
+                            remDatePicker.openWithText(m ? m[1] : "");
+                        }
+
+                        DatePickerPopup {
+                            id: remDatePicker
+                            onDatePicked: function(iso) { root.applyPickedDate(iso); }
                         }
                     }
 
@@ -80,6 +111,45 @@ Item {
                             if (reminders.addReminder(timeField.text, msgField.text)) {
                                 timeField.text = "";
                                 msgField.text = "";
+                            }
+                        }
+                    }
+                }
+
+                // Quick Presets Row
+                Flow {
+                    Layout.fillWidth: true
+                    spacing: Style.padXS()
+
+                    Text {
+                        text: qsTr("Quick:")
+                        color: theme.muted
+                        font.pixelSize: Style.fs(12)
+                        height: Style.dp(26)
+                        verticalAlignment: Text.AlignVCenter
+                    }
+
+                    Repeater {
+                        model: [
+                            { label: "+5m", expr: "5m" },
+                            { label: "+10m", expr: "10m" },
+                            { label: "+15m", expr: "15m" },
+                            { label: "+30m", expr: "30m" },
+                            { label: "+1h", expr: "1h" },
+                            { label: qsTr("Tomorrow 9:00"), expr: "tomorrow 09:00" },
+                            { label: qsTr("Daily 9:00"), expr: "daily 09:00" },
+                            { label: qsTr("Every 1h"), expr: "every 1h" }
+                        ]
+                        delegate: Chip {
+                            text: modelData.label
+                            active: timeField.text.trim().toLowerCase() === modelData.expr
+                            MouseArea {
+                                anchors.fill: parent
+                                cursorShape: Qt.PointingHandCursor
+                                onClicked: {
+                                    timeField.text = modelData.expr;
+                                    msgField.forceActiveFocus();
+                                }
                             }
                         }
                     }
@@ -130,7 +200,7 @@ Item {
                             anchors.rightMargin: Style.padSM()
                             anchors.topMargin: Style.padSM()
                             anchors.bottomMargin: Style.padSM()
-                            spacing: Style.padMD()
+                            spacing: Style.padSM()
 
                             Chip {
                                 text: "[" + modelData.id + "]"
@@ -144,6 +214,17 @@ Item {
                                 font.bold: true
                             }
 
+                            Chip {
+                                text: modelData.fireAtText || ""
+                                visible: (modelData.fireAtText || "") !== ""
+                            }
+
+                            Chip {
+                                text: modelData.recurrence || ""
+                                badgeColor: theme.green
+                                visible: (modelData.recurrence || "") !== ""
+                            }
+
                             Text {
                                 Layout.fillWidth: true
                                 text: modelData.message
@@ -153,8 +234,29 @@ Item {
                             }
 
                             FlatButton {
+                                text: qsTr("+10m")
+                                implicitHeight: Style.dp(30)
+                                onClicked: reminders.extendReminder(modelData.id, 10)
+                            }
+
+                            FlatButton {
+                                text: qsTr("Edit")
+                                implicitHeight: Style.dp(30)
+                                onClicked: {
+                                    root.editingId = modelData.id;
+                                    editTimeField.text = (modelData.recurrence && modelData.recurrence !== "")
+                                        ? modelData.recurrence
+                                        : (modelData.fireAtText || "10m");
+                                    editMsgField.text = modelData.message;
+                                    editPopup.open();
+                                    editTimeField.forceActiveFocus();
+                                }
+                            }
+
+                            FlatButton {
                                 text: qsTr("Cancel")
                                 danger: true
+                                implicitHeight: Style.dp(30)
                                 onClicked: {
                                     root.pendingCancelId = modelData.id;
                                     confirmCancelReminder.ask(
@@ -174,6 +276,158 @@ Item {
                         text: qsTr("No active reminders running.")
                         color: theme.muted
                         font.pixelSize: Style.fs(14)
+                    }
+                }
+            }
+        }
+
+        // Recent & Missed Reminders History
+        Rectangle {
+            Layout.fillWidth: true
+            Layout.preferredHeight: Style.dp(170)
+            visible: reminders.history.length > 0
+            color: theme.cardBackground
+            radius: Math.min(8, theme.radius)
+            border.color: reminders.missedCount > 0 ? theme.red : theme.border
+            border.width: 1
+
+            ColumnLayout {
+                anchors.fill: parent
+                anchors.margins: Style.padBase()
+                spacing: Style.padXS()
+
+                RowLayout {
+                    Layout.fillWidth: true
+                    Text {
+                        text: reminders.missedCount > 0
+                              ? qsTr("Recent & Missed (%1 missed)").arg(reminders.missedCount)
+                              : qsTr("Recent Reminders (%1)").arg(reminders.history.length)
+                        color: reminders.missedCount > 0 ? theme.red : theme.foreground
+                        font.pixelSize: Style.fs(14)
+                        font.bold: true
+                        Layout.fillWidth: true
+                    }
+                    FlatButton {
+                        text: qsTr("Acknowledge Missed")
+                        visible: reminders.missedCount > 0
+                        implicitHeight: Style.dp(28)
+                        onClicked: reminders.acknowledgeMissed()
+                    }
+                    FlatButton {
+                        text: qsTr("Clear")
+                        implicitHeight: Style.dp(28)
+                        onClicked: reminders.clearHistory()
+                    }
+                }
+
+                ListView {
+                    Layout.fillWidth: true
+                    Layout.fillHeight: true
+                    clip: true
+                    spacing: Style.padXS()
+                    model: reminders.history
+
+                    delegate: Rectangle {
+                        width: ListView.view.width
+                        implicitHeight: histRow.implicitHeight + Style.padXS() * 2
+                        radius: Math.min(4, theme.radius)
+                        color: theme.darkerBackground
+                        border.color: modelData.status === "missed" ? theme.red : theme.border
+                        border.width: 1
+
+                        RowLayout {
+                            id: histRow
+                            anchors.fill: parent
+                            anchors.leftMargin: Style.padSM()
+                            anchors.rightMargin: Style.padSM()
+                            anchors.topMargin: Style.padXS()
+                            anchors.bottomMargin: Style.padXS()
+                            spacing: Style.padSM()
+
+                            Chip {
+                                text: modelData.status === "missed" ? qsTr("Missed") : qsTr("Fired")
+                                badgeColor: modelData.status === "missed" ? theme.red : theme.green
+                            }
+
+                            Text {
+                                text: modelData.firedAtText || ""
+                                color: theme.muted
+                                font.pixelSize: Style.fs(12)
+                            }
+
+                            Text {
+                                Layout.fillWidth: true
+                                text: modelData.message || ""
+                                color: theme.foreground
+                                font.pixelSize: Style.fs(13)
+                                elide: Text.ElideRight
+                            }
+
+                            FlatButton {
+                                text: modelData.recurrence ? qsTr("Re-run (%1)").arg(modelData.recurrence) : qsTr("Re-run 10m")
+                                implicitHeight: Style.dp(26)
+                                onClicked: reminders.rerunHistory(index)
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    Popup {
+        id: editPopup
+        anchors.centerIn: Overlay.overlay
+        width: Math.min(Style.dp(460), root.width - Style.dp(32))
+        padding: Style.padBase()
+        modal: true
+        focus: true
+        closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutside
+
+        background: Rectangle {
+            color: theme.panel
+            border.color: theme.border
+            border.width: 1
+            radius: Math.min(8, theme.radius)
+        }
+
+        contentItem: ColumnLayout {
+            spacing: Style.padSM()
+
+            Text {
+                text: qsTr("Edit Reminder [%1]").arg(root.editingId)
+                color: theme.foreground
+                font.pixelSize: Style.fs(16)
+                font.bold: true
+            }
+
+            Field {
+                id: editTimeField
+                Layout.fillWidth: true
+                placeholderText: qsTr("When? (15m, 14:30, tomorrow 9am, daily 9:00)")
+                onAccepted: editMsgField.forceActiveFocus()
+            }
+
+            Field {
+                id: editMsgField
+                Layout.fillWidth: true
+                placeholderText: qsTr("Reminder message...")
+                onAccepted: saveEditBtn.clicked()
+            }
+
+            RowLayout {
+                Layout.fillWidth: true
+                Item { Layout.fillWidth: true }
+                FlatButton {
+                    text: qsTr("Cancel")
+                    onClicked: editPopup.close()
+                }
+                AccentButton {
+                    id: saveEditBtn
+                    text: qsTr("Save")
+                    onClicked: {
+                        if (reminders.updateReminder(root.editingId, editTimeField.text, editMsgField.text))
+                            editPopup.close();
                     }
                 }
             }
