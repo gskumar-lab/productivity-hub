@@ -8,12 +8,15 @@ Item {
 
     property bool overlayVisible: false
     property var shortcuts: [
+        { key: "Ctrl + K", desc: qsTr("Open Command Palette (jump to tabs, notes, presets)") },
         { key: "?", desc: qsTr("Toggle this cheat sheet") },
         { key: "0 – 6", desc: qsTr("Switch Overview or workspace tab") },
         { key: "Ctrl + Shift + N", desc: qsTr("Open Quick Note capture") },
         { key: "Ctrl + S", desc: qsTr("Save current note (Notes tab)") },
         { key: "F11", desc: qsTr("Toggle full-screen reading mode (Notes tab)") },
         { key: "Space / Enter", desc: qsTr("Complete selected task (Routine tab)") },
+        { key: "A / E / S / X", desc: qsTr("Add / Edit / Skip / Delete task (Routine tab)") },
+        { key: "Z / R / P / T / H", desc: qsTr("Undo / Reorder / Pomodoro / Streaks / History (Routine tab)") },
         { key: "Q", desc: qsTr("Quit application") },
         { key: "Ctrl +", desc: qsTr("Increase UI text size") },
         { key: "Ctrl -", desc: qsTr("Decrease UI text size") },

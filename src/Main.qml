@@ -74,6 +74,7 @@ ApplicationWindow {
     }
     readonly property bool modalDialogOpen: helpVisible || confirmDialog.visible
                                           || quickNotePopup.visible || reminderAlertPopup.visible
+                                          || commandPalette.visible
                                           || routineView.modalOpen || tasksView.modalOpen
                                           || notesView.modalOpen || timersView.modalOpen
                                           || remindersView.modalOpen || overviewView.modalOpen
@@ -201,6 +202,11 @@ ApplicationWindow {
         context: Qt.ApplicationShortcut
         enabled: !mainWindow.modalDialogOpen
         onActivated: quickNotePopup.openCapture()
+    }
+    Shortcut {
+        sequence: "Ctrl+K"
+        context: Qt.ApplicationShortcut
+        onActivated: commandPalette.visible ? commandPalette.close() : commandPalette.open()
     }
 
     Shortcut {
@@ -561,6 +567,17 @@ ApplicationWindow {
 
         QuickNoteDialog {
             id: quickNotePopup
+        }
+
+        CommandPalette {
+            id: commandPalette
+            onOpenOverview: mainWindow.overviewOpen = true
+            onOpenTab: function(idx) { mainWindow.switchTab(idx); }
+            onOpenQuickNote: quickNotePopup.openCapture()
+            onOpenNote: function(path) {
+                mainWindow.switchTab(0);
+                notesModel.openNote(path);
+            }
         }
 
         Popup {
