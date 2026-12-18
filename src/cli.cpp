@@ -356,6 +356,7 @@ bool Cli::isHeadlessInvocation(const QStringList &rawArgs)
     const QString sub = args.value(2);
 
     if (cmd == QStringLiteral("--reminder-worker")
+        || cmd == QStringLiteral("--timer-worker")
         || cmd == QStringLiteral("--sync-bg")
         || cmd == QStringLiteral("-h") || cmd == QStringLiteral("--help") || cmd == QStringLiteral("help")
         || cmd == QStringLiteral("-V") || cmd == QStringLiteral("--version") || cmd == QStringLiteral("version")

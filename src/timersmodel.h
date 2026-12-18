@@ -56,6 +56,7 @@ public:
 
     static int parseDuration(const QString &input);
     static QString formatTime(int seconds);
+    static int runWorker(const QString &stateDir);
 
 signals:
     void timersChanged();
@@ -84,6 +85,7 @@ private:
     void onTick();
     void saveState() const;
     void loadState();
+    void stopBackgroundWorker() const;
     void updateStatusFiles(bool writeStateFile = true);
     void clearStatusFiles();
     void ensureDefaultPresets();

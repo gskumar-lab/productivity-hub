@@ -38,11 +38,15 @@ int main(int argc, char *argv[])
     for (int i = 0; i < argc; ++i)
         rawArgs << QString::fromLocal8Bit(argv[i]);
 
-    // Detached reminder worker needs no GUI/display connection.
+    // Detached reminder/timer workers need no GUI/display connection.
     for (int i = 1; i + 1 < rawArgs.size(); ++i) {
         if (rawArgs.at(i) == QStringLiteral("--reminder-worker")) {
             QCoreApplication workerApp(argc, argv);
             return RemindersModel::runWorker(rawArgs.at(i + 1));
+        }
+        if (rawArgs.at(i) == QStringLiteral("--timer-worker")) {
+            QCoreApplication workerApp(argc, argv);
+            return TimersModel::runWorker(rawArgs.at(i + 1));
         }
     }
 
