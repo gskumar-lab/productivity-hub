@@ -8,21 +8,25 @@ Item {
     property string message: ""
     property bool isError: false
     property bool bannerVisible: false
+    property string actionLabel: ""
+    property var actionCallback: null
     property var queue: []
 
-    function displayNow(msg, durationMs, error) {
+    function displayNow(msg, durationMs, error, actLabel, actCb) {
         message = msg;
         isError = !!error;
+        actionLabel = actLabel || "";
+        actionCallback = actCb || null;
         bannerVisible = true;
         toastTimer.interval = durationMs || 3000;
         toastTimer.restart();
     }
 
-    function show(msg, durationMs, error) {
+    function show(msg, durationMs, error, actLabel, actCb) {
         if (!msg || msg === "")
             return;
         if (!bannerVisible) {
-            displayNow(msg, durationMs, error);
+            displayNow(msg, durationMs, error, actLabel, actCb);
             return;
         }
         if (message === msg) {
@@ -33,13 +37,15 @@ Item {
         if (q.length > 0 && q[q.length - 1].msg === msg)
             return;
         if (!!error && !isError) {
-            q.unshift({ msg: message, durationMs: toastTimer.interval, error: isError });
+            q.unshift({ msg: message, durationMs: toastTimer.interval, error: isError,
+                        actLabel: actionLabel, actCb: actionCallback });
             queue = q.slice(0, 5);
-            displayNow(msg, durationMs, error);
+            displayNow(msg, durationMs, error, actLabel, actCb);
             return;
         }
         if (q.length < 5) {
-            q.push({ msg: msg, durationMs: durationMs, error: !!error });
+            q.push({ msg: msg, durationMs: durationMs, error: !!error,
+                     actLabel: actLabel || "", actCb: actCb || null });
             queue = q;
         }
     }
@@ -49,9 +55,11 @@ Item {
             var q = queue.slice();
             var next = q.shift();
             queue = q;
-            displayNow(next.msg, next.durationMs, next.error);
+            displayNow(next.msg, next.durationMs, next.error, next.actLabel, next.actCb);
         } else {
             bannerVisible = false;
+            actionLabel = "";
+            actionCallback = null;
             toastTimer.stop();
         }
     }
@@ -103,6 +111,19 @@ Item {
                 wrapMode: Text.WordWrap
                 maximumLineCount: 3
                 elide: Text.ElideRight
+            }
+
+            FlatButton {
+                visible: root.actionLabel !== ""
+                text: root.actionLabel
+                active: true
+                implicitHeight: Style.dp(28)
+                onClicked: {
+                    var cb = root.actionCallback;
+                    root.hide();
+                    if (cb)
+                        cb();
+                }
             }
 
             FlatButton {

@@ -87,6 +87,10 @@ ApplicationWindow {
             settings.activeTab = index;
     }
 
+    function showUndoToast(msg, callback) {
+        toast.show(msg, 5000, false, qsTr("Undo"), callback);
+    }
+
     function applyActivation(action, arg) {
         if (action === "notes") {
             switchTab(0);

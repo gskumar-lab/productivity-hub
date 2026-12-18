@@ -142,6 +142,12 @@ int main(int argc, char *argv[])
         trayMenu = std::make_unique<QMenu>();
         auto *toggleAct = trayMenu->addAction(QObject::tr("Show / Hide"));
         auto *quickNoteAct = trayMenu->addAction(QObject::tr("Quick Note"));
+        auto *quickRemAct = trayMenu->addAction(QObject::tr("Quick Reminder"));
+        auto *syncAct = trayMenu->addAction(QObject::tr("Sync Now"));
+        syncAct->setEnabled(gitSync.hasRemote());
+        QObject::connect(&gitSync, &GitSync::stateChanged, syncAct, [syncAct, &gitSync]() {
+            syncAct->setEnabled(gitSync.hasRemote() && !gitSync.syncing());
+        });
         trayMenu->addSeparator();
         auto *quitAct = trayMenu->addAction(QObject::tr("Quit"));
 
@@ -160,11 +166,28 @@ int main(int argc, char *argv[])
         QObject::connect(quickNoteAct, &QAction::triggered, rootObj, [applyActivation]() {
             applyActivation(QStringLiteral("quicknote"), QString());
         });
+        QObject::connect(quickRemAct, &QAction::triggered, rootObj, [applyActivation]() {
+            applyActivation(QStringLiteral("reminders"), QString());
+        });
+        QObject::connect(syncAct, &QAction::triggered, &gitSync, [&gitSync]() {
+            gitSync.sync(true);
+        });
         QObject::connect(quitAct, &QAction::triggered, &app, &QCoreApplication::quit);
 
         trayIcon = std::make_unique<QSystemTrayIcon>(appIcon);
         trayIcon->setToolTip(QStringLiteral("Productivity Hub"));
         trayIcon->setContextMenu(trayMenu.get());
+        QObject::connect(&timers, &TimersModel::timersChanged, trayIcon.get(), [&trayIcon, &timers]() {
+            const QVariantList active = timers.activeTimers();
+            if (!active.isEmpty() && !active.first().toMap().value(QStringLiteral("finished")).toBool()) {
+                const QVariantMap first = active.first().toMap();
+                trayIcon->setToolTip(QStringLiteral("Productivity Hub — %1: %2")
+                                         .arg(first.value(QStringLiteral("label")).toString(),
+                                              first.value(QStringLiteral("timeText")).toString()));
+            } else {
+                trayIcon->setToolTip(QStringLiteral("Productivity Hub"));
+            }
+        });
         QObject::connect(trayIcon.get(), &QSystemTrayIcon::activated, rootObj,
                          [toggleWindow](QSystemTrayIcon::ActivationReason reason) {
                              if (reason == QSystemTrayIcon::Trigger

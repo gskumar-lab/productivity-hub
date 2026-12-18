@@ -493,7 +493,16 @@ Item {
                                 active: modelData.done
                                 implicitWidth: Style.dp(34)
                                 implicitHeight: Style.dp(28)
-                                onClicked: tasksModel.toggleDone(modelData.n)
+                                onClicked: {
+                                    var lineNum = modelData.n;
+                                    var wasDone = modelData.done;
+                                    if (tasksModel.toggleDone(lineNum)) {
+                                        mainWindow.showUndoToast(
+                                            wasDone ? qsTr("Task marked incomplete") : qsTr("Task completed"),
+                                            function() { tasksModel.toggleDone(lineNum); }
+                                        );
+                                    }
+                                }
                             }
 
                             Chip {
