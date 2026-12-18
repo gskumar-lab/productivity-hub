@@ -340,6 +340,8 @@ void RemindersModel::rebuildRemindersList(qint64 nowEpoch)
         m.insert(QStringLiteral("remainingText"), formatRemaining(remaining));
         m.insert(QStringLiteral("targetEpoch"), targetEpoch);
         m.insert(QStringLiteral("fireAtText"), formatFireAt(targetEpoch));
+        m.insert(QStringLiteral("fireAtIso"),
+                 QDateTime::fromSecsSinceEpoch(targetEpoch).toString(QStringLiteral("yyyy-MM-dd HH:mm")));
         m.insert(QStringLiteral("message"), job.message);
         m.insert(QStringLiteral("recurrence"), job.recurrence);
         m.insert(QStringLiteral("pid"), job.pid);

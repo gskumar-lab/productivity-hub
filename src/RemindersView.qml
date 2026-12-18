@@ -277,7 +277,7 @@ Item {
                                     root.editingId = modelData.id;
                                     editTimeField.text = (modelData.recurrence && modelData.recurrence !== "")
                                         ? modelData.recurrence
-                                        : (modelData.fireAtText || "10m");
+                                        : (modelData.fireAtIso || modelData.fireAtText || "10m");
                                     editMsgField.text = modelData.message;
                                     editPopup.open();
                                     editTimeField.forceActiveFocus();
