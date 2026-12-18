@@ -75,7 +75,24 @@ Item {
                 }
 
                 FlatButton {
+                    id: quickRemHeaderBtn
                     text: qsTr("+ Quick Reminder")
+                    font.bold: true
+                    background: Rectangle {
+                        radius: Math.min(4, theme.radius)
+                        color: quickRemHeaderBtn.pressed ? Qt.rgba(theme.accent.r, theme.accent.g, theme.accent.b, 0.24)
+                             : quickRemHeaderBtn.hovered ? Qt.rgba(theme.accent.r, theme.accent.g, theme.accent.b, 0.16)
+                             : Qt.rgba(theme.accent.r, theme.accent.g, theme.accent.b, 0.10)
+                        border.width: quickRemHeaderBtn.visualFocus ? 2 : 1
+                        border.color: quickRemHeaderBtn.visualFocus ? theme.foreground : theme.accent
+                    }
+                    contentItem: Text {
+                        text: quickRemHeaderBtn.text
+                        color: theme.accent
+                        font: quickRemHeaderBtn.font
+                        horizontalAlignment: Text.AlignHCenter
+                        verticalAlignment: Text.AlignVCenter
+                    }
                     onClicked: {
                         quickRemTimeField.text = "15m";
                         quickRemMsgField.text = "";
@@ -85,9 +102,21 @@ Item {
                 }
 
                 FlatButton {
+                    id: syncNowHeaderBtn
                     visible: gitSync.hasRemote
                     enabled: !gitSync.syncing
                     text: gitSync.syncing ? qsTr("Syncing...") : qsTr("Sync Now")
+                    font.bold: true
+                    background: Rectangle {
+                        radius: Math.min(4, theme.radius)
+                        color: syncNowHeaderBtn.pressed ? Qt.rgba(theme.green.r, theme.green.g, theme.green.b, 0.20)
+                             : syncNowHeaderBtn.hovered ? Qt.rgba(theme.green.r, theme.green.g, theme.green.b, 0.12)
+                             : theme.darkerBackground
+                        border.width: syncNowHeaderBtn.visualFocus ? 2 : 1
+                        border.color: !syncNowHeaderBtn.enabled ? theme.muted
+                                    : gitSync.conflict ? theme.red
+                                    : theme.border
+                    }
                     onClicked: gitSync.sync(true)
                 }
             }
@@ -597,7 +626,6 @@ Item {
                         // Active Reminders Card
                         Rectangle {
                             id: overviewRemCard
-                            property bool quickAddOpen: false
                             Layout.fillWidth: true
                             implicitHeight: remCardCol.implicitHeight + Style.padBase() * 2
                             color: theme.cardBackground
@@ -623,49 +651,9 @@ Item {
                                         Layout.fillWidth: true
                                     }
                                     FlatButton {
-                                        text: overviewRemCard.quickAddOpen ? qsTr("Close") : qsTr("+ Reminder")
-                                        implicitHeight: Style.dp(28)
-                                        onClicked: {
-                                            overviewRemCard.quickAddOpen = !overviewRemCard.quickAddOpen;
-                                            if (overviewRemCard.quickAddOpen)
-                                                ovRemTime.forceActiveFocus();
-                                        }
-                                    }
-                                    FlatButton {
                                         text: qsTr("Open Reminders →")
                                         implicitHeight: Style.dp(28)
                                         onClicked: root.openTab(4)
-                                    }
-                                }
-
-                                RowLayout {
-                                    Layout.fillWidth: true
-                                    visible: overviewRemCard.quickAddOpen
-                                    spacing: Style.padXS()
-
-                                    Field {
-                                        id: ovRemTime
-                                        Layout.preferredWidth: Style.dp(110)
-                                        placeholderText: qsTr("15m / 14:30")
-                                        onAccepted: ovRemMsg.forceActiveFocus()
-                                    }
-                                    Field {
-                                        id: ovRemMsg
-                                        Layout.fillWidth: true
-                                        placeholderText: qsTr("Remind me to...")
-                                        onAccepted: ovRemSetBtn.clicked()
-                                    }
-                                    AccentButton {
-                                        id: ovRemSetBtn
-                                        text: qsTr("Set")
-                                        implicitHeight: Style.dp(34)
-                                        onClicked: {
-                                            if (reminders.addReminder(ovRemTime.text, ovRemMsg.text)) {
-                                                ovRemTime.text = "";
-                                                ovRemMsg.text = "";
-                                                overviewRemCard.quickAddOpen = false;
-                                            }
-                                        }
                                     }
                                 }
 
