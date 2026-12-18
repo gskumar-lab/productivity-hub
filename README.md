@@ -2,6 +2,23 @@
 
 ![Productivity Hub](screenshot.png)
 
+<details>
+<summary>More Screenshots (Notes, Routine, Tasks, Timers, Reminders, Settings)</summary>
+
+| Notes | Routine |
+|---|---|
+| ![Notes](screenshots/notes.png) | ![Routine](screenshots/routine.png) |
+
+| Tasks | Timers |
+|---|---|
+| ![Tasks](screenshots/tasks.png) | ![Timers](screenshots/timers.png) |
+
+| Reminders | Settings |
+|---|---|
+| ![Reminders](screenshots/reminders.png) | ![Settings](screenshots/settings.png) |
+
+</details>
+
 **Productivity Hub** is an all-in-one desktop productivity app for Linux. It keeps your **notes, daily habits, tasks, checklists, timers, and reminders** in one fast, keyboard-friendly window—stored as simple plain-text and Markdown files that you own and can optionally sync with Git.
 
 ---
