@@ -323,11 +323,20 @@ private slots:
 
         const int cdId = timers.startCountdown(QStringLiteral("1m"), QStringLiteral("Short"));
         QVERIFY(cdId > 0);
+        const int cdLong = timers.startCountdown(QStringLiteral("20m"), QStringLiteral("Long"));
+        QVERIFY(cdLong > 0);
+        QCOMPARE(timers.activeTimers().size(), 2);
+        QCOMPARE(timers.activeTimers().first().toMap().value(QStringLiteral("label")).toString(),
+                 QStringLiteral("Short"));
         timers.skipTimer(cdId);
+        QCOMPARE(timers.activeTimers().size(), 1);
+        QCOMPARE(timers.recentTimers().size(), 1);
         QVERIFY(timers.hasFinished());
         timers.clearFinished();
-        QCOMPARE(timers.activeTimers().size(), 0);
+        QCOMPARE(timers.recentTimers().size(), 0);
         QVERIFY(!timers.hasFinished());
+        timers.stopTimer(cdLong);
+        QCOMPARE(timers.activeTimers().size(), 0);
 
         // Persistence across TimersModel instances
         {

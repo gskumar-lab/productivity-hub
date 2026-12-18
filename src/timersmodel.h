@@ -16,6 +16,7 @@ class GitSync;
 class TimersModel : public QObject {
     Q_OBJECT
     Q_PROPERTY(QVariantList activeTimers READ activeTimers NOTIFY timersChanged)
+    Q_PROPERTY(QVariantList recentTimers READ recentTimers NOTIFY timersChanged)
     Q_PROPERTY(QVariantList presets READ presets NOTIFY presetsChanged)
     Q_PROPERTY(bool hasRunning READ hasRunning NOTIFY timersChanged)
     Q_PROPERTY(bool hasFinished READ hasFinished NOTIFY timersChanged)
@@ -26,6 +27,7 @@ public:
     ~TimersModel() override;
 
     QVariantList activeTimers() const;
+    QVariantList recentTimers() const;
     QVariantList presets() const { return m_presets; }
     bool hasRunning() const;
     bool hasFinished() const;
@@ -74,6 +76,7 @@ private:
         int currentSecs = 0; // remaining for countdown/pomodoro, elapsed for stopwatch
         bool paused = false;
         bool finished = false;
+        qint64 finishedEpoch = 0;
         QString phase;       // work, break, await_break, await_work
         int workSecs = 1500;
         int breakSecs = 300;
@@ -81,6 +84,7 @@ private:
         QStringList laps;
     };
 
+    static QVariantMap timerToMap(const TimerEntry &t);
     void startTicking();
     void onTick();
     void saveState() const;

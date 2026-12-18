@@ -8,7 +8,8 @@ Item {
 
     property bool activeTab: false
     property string pendingDeletePreset: ""
-    readonly property bool modalOpen: confirmDeletePresetDlg.visible
+    property int pendingStopId: -1
+    readonly property bool modalOpen: confirmDeletePresetDlg.visible || confirmStopTimerDlg.visible
 
     ColumnLayout {
         anchors.fill: parent
@@ -150,38 +151,34 @@ Item {
             Layout.fillHeight: true
             spacing: Style.padBase()
 
-            // Active Timers List
-            Rectangle {
+            // Left Column: Active Timers + Recent Timers
+            ColumnLayout {
                 Layout.fillWidth: true
                 Layout.fillHeight: true
-                color: theme.cardBackground
-                radius: Math.min(8, theme.radius)
-                border.color: theme.border
-                border.width: 1
+                spacing: Style.padBase()
 
-                ColumnLayout {
-                    anchors.fill: parent
-                    anchors.margins: Style.padBase()
-                    spacing: Style.padSM()
+                // Active Timers List
+                Rectangle {
+                    Layout.fillWidth: true
+                    Layout.fillHeight: true
+                    color: theme.cardBackground
+                    radius: Math.min(8, theme.radius)
+                    border.color: theme.border
+                    border.width: 1
 
-                    RowLayout {
-                        Layout.fillWidth: true
+                    ColumnLayout {
+                        anchors.fill: parent
+                        anchors.margins: Style.padBase()
+                        spacing: Style.padSM()
+
                         Text {
                             text: qsTr("Active Timers (%1)").arg(timers.activeTimers.length)
                             color: theme.foreground
                             font.pixelSize: Style.fs(15)
                             font.bold: true
-                            Layout.fillWidth: true
                         }
-                        FlatButton {
-                            text: qsTr("Clear Finished")
-                            visible: timers.hasFinished
-                            implicitHeight: Style.dp(28)
-                            onClicked: timers.clearFinished()
-                        }
-                    }
 
-                    ListView {
+                        ListView {
                         Layout.fillWidth: true
                         Layout.fillHeight: true
                         clip: true
@@ -299,7 +296,15 @@ Item {
                                     FlatButton {
                                         text: qsTr("Close")
                                         danger: true
-                                        onClicked: timers.stopTimer(modelData.id)
+                                        onClicked: {
+                                            root.pendingStopId = modelData.id;
+                                            confirmStopTimerDlg.ask(
+                                                qsTr("Stop Timer"),
+                                                qsTr("Stop active timer '%1'?").arg(modelData.label),
+                                                qsTr("Stop Timer"),
+                                                true
+                                            );
+                                        }
                                     }
                                 }
 
@@ -343,6 +348,100 @@ Item {
                         }
                     }
                 }
+            }
+
+            // Recent Finished Timers
+            Rectangle {
+                Layout.fillWidth: true
+                Layout.preferredHeight: Style.dp(170)
+                visible: timers.recentTimers.length > 0
+                color: theme.cardBackground
+                radius: Math.min(8, theme.radius)
+                border.color: theme.border
+                border.width: 1
+
+                ColumnLayout {
+                    anchors.fill: parent
+                    anchors.margins: Style.padBase()
+                    spacing: Style.padXS()
+
+                    RowLayout {
+                        Layout.fillWidth: true
+                        Text {
+                            text: qsTr("Recent Timers (%1)").arg(timers.recentTimers.length)
+                            color: theme.foreground
+                            font.pixelSize: Style.fs(14)
+                            font.bold: true
+                            Layout.fillWidth: true
+                        }
+                        FlatButton {
+                            text: qsTr("Clear")
+                            implicitHeight: Style.dp(28)
+                            onClicked: timers.clearFinished()
+                        }
+                    }
+
+                    ListView {
+                        Layout.fillWidth: true
+                        Layout.fillHeight: true
+                        clip: true
+                        spacing: Style.padXS()
+                        model: timers.recentTimers
+
+                        delegate: Rectangle {
+                            width: ListView.view.width
+                            implicitHeight: recTimerRow.implicitHeight + Style.padXS() * 2
+                            radius: Math.min(4, theme.radius)
+                            color: theme.darkerBackground
+                            border.color: theme.border
+                            border.width: 1
+
+                            RowLayout {
+                                id: recTimerRow
+                                anchors.fill: parent
+                                anchors.leftMargin: Style.padSM()
+                                anchors.rightMargin: Style.padSM()
+                                anchors.topMargin: Style.padXS()
+                                anchors.bottomMargin: Style.padXS()
+                                spacing: Style.padSM()
+
+                                Chip {
+                                    text: qsTr("DONE")
+                                    badgeColor: theme.green
+                                }
+
+                                Text {
+                                    visible: (modelData.finishedAtText || "") !== ""
+                                    text: modelData.finishedAtText || ""
+                                    color: theme.muted
+                                    font.pixelSize: Style.fs(12)
+                                }
+
+                                Text {
+                                    Layout.fillWidth: true
+                                    text: modelData.label + (modelData.kind === "stopwatch" ? (" (" + modelData.timeText + ")") : "")
+                                    color: theme.foreground
+                                    font.pixelSize: Style.fs(13)
+                                    elide: Text.ElideRight
+                                }
+
+                                FlatButton {
+                                    text: qsTr("Re-run")
+                                    implicitHeight: Style.dp(26)
+                                    onClicked: timers.resetTimer(modelData.id)
+                                }
+
+                                FlatButton {
+                                    text: qsTr("Remove")
+                                    danger: true
+                                    implicitHeight: Style.dp(26)
+                                    onClicked: timers.stopTimer(modelData.id)
+                                }
+                            }
+                        }
+                    }
+                }
+            }
             }
 
             // Presets Manager
@@ -480,5 +579,10 @@ Item {
     ConfirmDialog {
         id: confirmDeletePresetDlg
         onConfirmed: timers.deletePreset(root.pendingDeletePreset)
+    }
+
+    ConfirmDialog {
+        id: confirmStopTimerDlg
+        onConfirmed: timers.stopTimer(root.pendingStopId)
     }
 }

@@ -122,30 +122,74 @@ QString TimersModel::formatTime(int seconds)
         .arg(s, 2, 10, QLatin1Char('0'));
 }
 
+QVariantMap TimersModel::timerToMap(const TimerEntry &t)
+{
+    QVariantMap map;
+    map.insert(QStringLiteral("id"), t.id);
+    map.insert(QStringLiteral("kind"), t.kind);
+    map.insert(QStringLiteral("label"), t.label);
+    map.insert(QStringLiteral("totalSecs"), t.totalSecs);
+    map.insert(QStringLiteral("currentSecs"), t.currentSecs);
+    map.insert(QStringLiteral("paused"), t.paused);
+    map.insert(QStringLiteral("finished"), t.finished);
+    map.insert(QStringLiteral("finishedAtText"),
+               t.finishedEpoch > 0
+                   ? QDateTime::fromSecsSinceEpoch(t.finishedEpoch).toString(QStringLiteral("HH:mm"))
+                   : QString());
+    map.insert(QStringLiteral("urgent"),
+               t.kind != QStringLiteral("stopwatch") && !t.finished && t.currentSecs <= 10);
+    map.insert(QStringLiteral("phase"), t.phase);
+    map.insert(QStringLiteral("cycle"), t.cycle);
+    map.insert(QStringLiteral("timeText"), formatTime(t.currentSecs));
+    qreal progress = 0.0;
+    if (t.kind != QStringLiteral("stopwatch") && t.totalSecs > 0)
+        progress = qBound(0.0, static_cast<qreal>(t.totalSecs - t.currentSecs) / t.totalSecs, 1.0);
+    map.insert(QStringLiteral("progress"), progress);
+    map.insert(QStringLiteral("laps"), t.laps);
+    return map;
+}
+
 QVariantList TimersModel::activeTimers() const
 {
-    QVariantList out;
+    QList<TimerEntry> active;
     for (const TimerEntry &t : m_timers) {
-        QVariantMap map;
-        map.insert(QStringLiteral("id"), t.id);
-        map.insert(QStringLiteral("kind"), t.kind);
-        map.insert(QStringLiteral("label"), t.label);
-        map.insert(QStringLiteral("totalSecs"), t.totalSecs);
-        map.insert(QStringLiteral("currentSecs"), t.currentSecs);
-        map.insert(QStringLiteral("paused"), t.paused);
-        map.insert(QStringLiteral("finished"), t.finished);
-        map.insert(QStringLiteral("urgent"),
-                   t.kind != QStringLiteral("stopwatch") && !t.finished && t.currentSecs <= 10);
-        map.insert(QStringLiteral("phase"), t.phase);
-        map.insert(QStringLiteral("cycle"), t.cycle);
-        map.insert(QStringLiteral("timeText"), formatTime(t.currentSecs));
-        qreal progress = 0.0;
-        if (t.kind != QStringLiteral("stopwatch") && t.totalSecs > 0)
-            progress = qBound(0.0, static_cast<qreal>(t.totalSecs - t.currentSecs) / t.totalSecs, 1.0);
-        map.insert(QStringLiteral("progress"), progress);
-        map.insert(QStringLiteral("laps"), t.laps);
-        out << map;
+        if (!t.finished)
+            active << t;
     }
+    std::sort(active.begin(), active.end(), [](const TimerEntry &a, const TimerEntry &b) {
+        if (a.paused != b.paused)
+            return !a.paused;
+        const bool aSw = (a.kind == QStringLiteral("stopwatch"));
+        const bool bSw = (b.kind == QStringLiteral("stopwatch"));
+        if (aSw != bSw)
+            return !aSw;
+        if (!aSw && a.currentSecs != b.currentSecs)
+            return a.currentSecs < b.currentSecs;
+        return a.id > b.id;
+    });
+
+    QVariantList out;
+    for (const TimerEntry &t : active)
+        out << timerToMap(t);
+    return out;
+}
+
+QVariantList TimersModel::recentTimers() const
+{
+    QList<TimerEntry> recent;
+    for (const TimerEntry &t : m_timers) {
+        if (t.finished)
+            recent << t;
+    }
+    std::sort(recent.begin(), recent.end(), [](const TimerEntry &a, const TimerEntry &b) {
+        if (a.finishedEpoch != b.finishedEpoch)
+            return a.finishedEpoch > b.finishedEpoch;
+        return a.id > b.id;
+    });
+
+    QVariantList out;
+    for (const TimerEntry &t : recent)
+        out << timerToMap(t);
     return out;
 }
 
@@ -311,6 +355,7 @@ void TimersModel::skipTimer(int id)
     TimerEntry &t = m_timers[idx];
     if (t.kind == QStringLiteral("stopwatch")) {
         t.finished = true;
+        t.finishedEpoch = QDateTime::currentSecsSinceEpoch();
         t.paused = true;
     } else if (t.kind == QStringLiteral("pomodoro")) {
         t.currentSecs = 0;
@@ -320,6 +365,7 @@ void TimersModel::skipTimer(int id)
     } else {
         t.currentSecs = 0;
         t.finished = true;
+        t.finishedEpoch = QDateTime::currentSecsSinceEpoch();
     }
     saveState();
     updateStatusFiles();
@@ -517,6 +563,7 @@ void TimersModel::onTick()
                 }
             } else {
                 t.finished = true;
+                t.finishedEpoch = nowEpoch;
                 Notifier::send(tr("Timer Complete"),
                                tr("%1 has finished!").arg(t.label),
                                QStringLiteral("critical"), 0, QStringLiteral("alarm-timer"));
@@ -554,6 +601,7 @@ void TimersModel::saveState() const
         obj.insert(QStringLiteral("currentSecs"), t.currentSecs);
         obj.insert(QStringLiteral("paused"), t.paused);
         obj.insert(QStringLiteral("finished"), t.finished);
+        obj.insert(QStringLiteral("finishedEpoch"), t.finishedEpoch);
         obj.insert(QStringLiteral("phase"), t.phase);
         obj.insert(QStringLiteral("workSecs"), t.workSecs);
         obj.insert(QStringLiteral("breakSecs"), t.breakSecs);
@@ -612,6 +660,7 @@ void TimersModel::loadState()
         t.currentSecs = obj.value(QStringLiteral("currentSecs")).toInt();
         t.paused = obj.value(QStringLiteral("paused")).toBool(false);
         t.finished = obj.value(QStringLiteral("finished")).toBool(false);
+        t.finishedEpoch = obj.value(QStringLiteral("finishedEpoch")).toInteger();
         t.phase = obj.value(QStringLiteral("phase")).toString();
         t.workSecs = obj.value(QStringLiteral("workSecs")).toInt(1500);
         t.breakSecs = obj.value(QStringLiteral("breakSecs")).toInt(300);
@@ -632,8 +681,10 @@ void TimersModel::loadState()
                         t.phase = (t.phase == QStringLiteral("work"))
                                       ? QStringLiteral("await_break")
                                       : QStringLiteral("await_work");
-                    else
+                    else {
                         t.finished = true;
+                        t.finishedEpoch = nowEpoch;
+                    }
                 }
             }
         }
@@ -720,6 +771,7 @@ int TimersModel::runWorker(const QString &stateDir)
         t.currentSecs = obj.value(QStringLiteral("currentSecs")).toInt();
         t.paused = obj.value(QStringLiteral("paused")).toBool(false);
         t.finished = obj.value(QStringLiteral("finished")).toBool(false);
+        t.finishedEpoch = obj.value(QStringLiteral("finishedEpoch")).toInteger();
         t.phase = obj.value(QStringLiteral("phase")).toString();
         t.workSecs = obj.value(QStringLiteral("workSecs")).toInt(1500);
         t.breakSecs = obj.value(QStringLiteral("breakSecs")).toInt(300);
