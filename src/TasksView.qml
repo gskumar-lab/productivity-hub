@@ -352,7 +352,7 @@ Item {
                             var remExpr = root.quickReminderExpr;
                             if (tasksModel.addTask(quickTaskField.text, quickPrioCombo.currentValue, root.quickDueDate)) {
                                 if (remExpr !== "" && taskText !== "")
-                                    reminders.addReminder(remExpr, taskText);
+                                    reminders.addReminder(remExpr, taskText, "task");
                                 quickTaskField.text = "";
                                 quickPrioCombo.currentIndex = 0;
                                 root.quickDueDate = "";
@@ -618,16 +618,36 @@ Item {
                                 onActivated: tasksModel.setPriority(modelData.n, currentValue)
                             }
 
-                            FlatButton {
+                            Item {
                                 visible: !modelData.done
-                                text: qsTr("Remind")
+                                readonly property var remStatus: (reminders.tick >= 0 && reminders.activeReminders.length >= 0)
+                                    ? reminders.taskReminderStatus(modelData.raw)
+                                    : ({ active: false })
+                                implicitWidth: remStatus.active ? taskRemActiveBtn.implicitWidth : taskRemSetBtn.implicitWidth
                                 implicitHeight: Style.dp(28)
-                                onClicked: {
-                                    root.taskRemDue = modelData.due || "";
-                                    taskRemTimeField.text = root.defaultReminderForDue(root.taskRemDue);
-                                    taskRemMsgField.text = modelData.raw;
-                                    taskReminderPopup.open();
-                                    taskRemTimeField.forceActiveFocus();
+
+                                FlatButton {
+                                    id: taskRemActiveBtn
+                                    visible: parent.remStatus.active
+                                    active: true
+                                    text: "🔔 " + (parent.remStatus.remainingText || parent.remStatus.fireAtText || "")
+                                    Accessible.name: qsTr("Open Reminders for %1").arg(modelData.raw)
+                                    implicitHeight: Style.dp(28)
+                                    onClicked: mainWindow.switchTab(4)
+                                }
+
+                                FlatButton {
+                                    id: taskRemSetBtn
+                                    visible: !parent.remStatus.active
+                                    text: qsTr("Remind")
+                                    implicitHeight: Style.dp(28)
+                                    onClicked: {
+                                        root.taskRemDue = modelData.due || "";
+                                        taskRemTimeField.text = root.defaultReminderForDue(root.taskRemDue);
+                                        taskRemMsgField.text = modelData.raw;
+                                        taskReminderPopup.open();
+                                        taskRemTimeField.forceActiveFocus();
+                                    }
                                 }
                             }
 
@@ -837,7 +857,7 @@ Item {
                     id: setTaskRemBtn
                     text: qsTr("Set Reminder")
                     onClicked: {
-                        if (reminders.addReminder(taskRemTimeField.text, taskRemMsgField.text))
+                        if (reminders.addReminder(taskRemTimeField.text, taskRemMsgField.text, "task"))
                             taskReminderPopup.close();
                     }
                 }

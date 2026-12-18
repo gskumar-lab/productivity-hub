@@ -228,7 +228,7 @@ Item {
                         implicitHeight: remRow.implicitHeight + Style.padSM() * 2
                         radius: Math.min(4, theme.radius)
                         color: theme.darkerBackground
-                        border.color: theme.border
+                        border.color: (modelData.kind || "") === "task" ? theme.yellow : theme.border
                         border.width: 1
 
                         RowLayout {
@@ -243,6 +243,12 @@ Item {
                             Chip {
                                 text: "[" + modelData.id + "]"
                                 active: true
+                            }
+
+                            Chip {
+                                text: qsTr("Task")
+                                badgeColor: theme.yellow
+                                visible: (modelData.kind || "") === "task"
                             }
 
                             Text {

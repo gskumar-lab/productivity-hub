@@ -31,10 +31,12 @@ public:
     Q_INVOKABLE QVariantMap reminderLive(int id) const;
 
     Q_INVOKABLE void reload();
-    Q_INVOKABLE bool addReminder(const QString &timeExpr, const QString &message);
+    Q_INVOKABLE bool addReminder(const QString &timeExpr, const QString &message,
+                                 const QString &kind = QString());
     Q_INVOKABLE bool cancelReminder(int id);
     Q_INVOKABLE bool extendReminder(int id, int minutes = 10);
     Q_INVOKABLE bool updateReminder(int id, const QString &timeExpr, const QString &message);
+    Q_INVOKABLE QVariantMap taskReminderStatus(const QString &taskRaw) const;
     Q_INVOKABLE bool rerunHistory(int index);
     Q_INVOKABLE void clearHistory();
     Q_INVOKABLE void acknowledgeMissed();
@@ -67,6 +69,7 @@ private:
         qint64 pid = 0;
         QString message;
         QString recurrence;
+        QString kind; // "" (general) or "task"
     };
 
     static bool isPidAlive(qint64 pid);

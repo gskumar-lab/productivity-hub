@@ -381,7 +381,7 @@ Item {
                                         implicitHeight: rRow.implicitHeight + Style.padXS() * 2
                                         radius: Math.min(4, theme.radius)
                                         color: theme.darkerBackground
-                                        border.color: theme.border
+                                        border.color: (modelData.kind || "") === "task" ? theme.yellow : theme.border
                                         border.width: 1
 
                                         RowLayout {
@@ -664,7 +664,7 @@ Item {
                                         implicitHeight: rmRow.implicitHeight + Style.padXS() * 2
                                         radius: Math.min(4, theme.radius)
                                         color: theme.darkerBackground
-                                        border.color: theme.border
+                                        border.color: (modelData.kind || "") === "task" ? theme.yellow : theme.border
                                         border.width: 1
 
                                         RowLayout {
@@ -681,6 +681,11 @@ Item {
                                                 color: theme.accent
                                                 font.pixelSize: Style.fs(12)
                                                 font.bold: true
+                                            }
+                                            Chip {
+                                                text: qsTr("Task")
+                                                badgeColor: theme.yellow
+                                                visible: (modelData.kind || "") === "task"
                                             }
                                             Chip {
                                                 text: modelData.fireAtText || ""
@@ -755,7 +760,7 @@ Item {
                                         implicitHeight: qnItemRow.implicitHeight + Style.padXS() * 2
                                         radius: Math.min(4, theme.radius)
                                         color: theme.darkerBackground
-                                        border.color: theme.border
+                                        border.color: (modelData.kind || "") === "task" ? theme.yellow : theme.border
                                         border.width: 1
 
                                         RowLayout {

@@ -328,6 +328,18 @@ void RemindersModel::saveHistory(const QVariantList &entries) const
                                    QJsonDocument(arr).toJson(QJsonDocument::Compact));
 }
 
+static QByteArray formatJobPayload(qint64 startEpoch, qint64 secs, qint64 pid,
+                                   const QString &msg, const QString &rec, const QString &kind)
+{
+    QString payload = QStringLiteral("%1\n%2\n%3\n%4\n").arg(startEpoch).arg(secs).arg(pid).arg(msg);
+    if (!rec.isEmpty() || !kind.isEmpty()) {
+        payload += rec + QLatin1Char('\n');
+        if (!kind.isEmpty())
+            payload += kind + QLatin1Char('\n');
+    }
+    return payload.toUtf8();
+}
+
 void RemindersModel::rebuildRemindersList(qint64 nowEpoch)
 {
     m_reminders.clear();
@@ -344,6 +356,7 @@ void RemindersModel::rebuildRemindersList(qint64 nowEpoch)
                  QDateTime::fromSecsSinceEpoch(targetEpoch).toString(QStringLiteral("yyyy-MM-dd HH:mm")));
         m.insert(QStringLiteral("message"), job.message);
         m.insert(QStringLiteral("recurrence"), job.recurrence);
+        m.insert(QStringLiteral("kind"), job.kind);
         m.insert(QStringLiteral("pid"), job.pid);
         m_reminders << m;
     }
@@ -408,6 +421,7 @@ void RemindersModel::reload()
         const QString pidStr = QString::fromUtf8(f.readLine()).trimmed();
         const QString msg = QString::fromUtf8(f.readLine()).trimmed();
         const QString rec = f.atEnd() ? QString() : QString::fromUtf8(f.readLine()).trimmed();
+        const QString kind = f.atEnd() ? QString() : QString::fromUtf8(f.readLine()).trimmed();
         f.close();
 
         bool okStart = false, okSecs = false, okPid = false;
@@ -432,11 +446,8 @@ void RemindersModel::reload()
                 if (QProcess::startDetached(exe, {QStringLiteral("--reminder-worker"), fullPath},
                                             QString(), &newPid) && newPid > 0) {
                     effectivePid = newPid;
-                    QString payload = QStringLiteral("%1\n%2\n%3\n%4\n")
-                                          .arg(startEpoch).arg(secs).arg(newPid).arg(msg);
-                    if (!rec.isEmpty())
-                        payload += rec + QLatin1Char('\n');
-                    CorePaths::writeFileAtomically(fullPath, payload.toUtf8());
+                    CorePaths::writeFileAtomically(
+                        fullPath, formatJobPayload(startEpoch, secs, newPid, msg, rec, kind));
                 } else {
                     continue;
                 }
@@ -448,7 +459,7 @@ void RemindersModel::reload()
             }
         }
 
-        Job job{0, fullPath, startEpoch, secs, effectivePid, msg, rec};
+        Job job{0, fullPath, startEpoch, secs, effectivePid, msg, rec, kind};
         m_jobs << job;
         currentJobs.insert(fullPath, job);
     }
@@ -482,7 +493,7 @@ void RemindersModel::reload()
         loadHistory();
 }
 
-bool RemindersModel::addReminder(const QString &timeExpr, const QString &message)
+bool RemindersModel::addReminder(const QString &timeExpr, const QString &message, const QString &kind)
 {
     if (!m_paths)
         return false;
@@ -535,15 +546,10 @@ bool RemindersModel::addReminder(const QString &timeExpr, const QString &message
     qint64 childPid = 0;
     const QString exe = QCoreApplication::applicationFilePath();
 
+    const QString cleanKind = kind.trimmed().toLower();
     // Pre-write job file with 0 PID placeholder before spawn so short-lived CLI callers
     // don't race with reload() before the detached worker writes its own PID.
-    QString initPayload = QStringLiteral("%1\n%2\n0\n%3\n")
-                              .arg(nowEpoch)
-                              .arg(secs)
-                              .arg(cleanMsg);
-    if (!recurrence.isEmpty())
-        initPayload += recurrence + QLatin1Char('\n');
-    CorePaths::writeFileAtomically(jobPath, initPayload.toUtf8());
+    CorePaths::writeFileAtomically(jobPath, formatJobPayload(nowEpoch, secs, 0, cleanMsg, recurrence, cleanKind));
 
     if (!QProcess::startDetached(exe, {QStringLiteral("--reminder-worker"), jobPath},
                                  QString(), &childPid)) {
@@ -553,14 +559,8 @@ bool RemindersModel::addReminder(const QString &timeExpr, const QString &message
     }
 
     if (childPid > 0) {
-        QString updatedPayload = QStringLiteral("%1\n%2\n%3\n%4\n")
-                                     .arg(nowEpoch)
-                                     .arg(secs)
-                                     .arg(childPid)
-                                     .arg(cleanMsg);
-        if (!recurrence.isEmpty())
-            updatedPayload += recurrence + QLatin1Char('\n');
-        CorePaths::writeFileAtomically(jobPath, updatedPayload.toUtf8());
+        CorePaths::writeFileAtomically(
+            jobPath, formatJobPayload(nowEpoch, secs, childPid, cleanMsg, recurrence, cleanKind));
     }
 
     m_paths->logEvent(QStringLiteral("Reminder set (%1): %2").arg(label, cleanMsg));
@@ -609,11 +609,9 @@ bool RemindersModel::extendReminder(int id, int minutes)
             if (job.pid > 0)
                 ::kill(static_cast<pid_t>(job.pid), SIGTERM);
 
-            QString initPayload = QStringLiteral("%1\n%2\n0\n%3\n")
-                                      .arg(nowEpoch).arg(newSecs).arg(job.message);
-            if (!job.recurrence.isEmpty())
-                initPayload += job.recurrence + QLatin1Char('\n');
-            CorePaths::writeFileAtomically(job.filePath, initPayload.toUtf8());
+            CorePaths::writeFileAtomically(
+                job.filePath,
+                formatJobPayload(nowEpoch, newSecs, 0, job.message, job.recurrence, job.kind));
 
             qint64 newPid = 0;
             const QString exe = QCoreApplication::applicationFilePath();
@@ -623,11 +621,9 @@ bool RemindersModel::extendReminder(int id, int minutes)
                 return false;
             }
             if (newPid > 0) {
-                QString payload = QStringLiteral("%1\n%2\n%3\n%4\n")
-                                      .arg(nowEpoch).arg(newSecs).arg(newPid).arg(job.message);
-                if (!job.recurrence.isEmpty())
-                    payload += job.recurrence + QLatin1Char('\n');
-                CorePaths::writeFileAtomically(job.filePath, payload.toUtf8());
+                CorePaths::writeFileAtomically(
+                    job.filePath,
+                    formatJobPayload(nowEpoch, newSecs, newPid, job.message, job.recurrence, job.kind));
             }
 
             emit notice(tr("Extended reminder [%1] by %2m (fires at %3).")
@@ -660,8 +656,10 @@ bool RemindersModel::updateReminder(int id, const QString &timeExpr, const QStri
         return false;
     }
 
+    QString preservedKind;
     for (const Job &job : m_jobs) {
         if (job.id == id) {
+            preservedKind = job.kind;
             m_lastSeenJobs.remove(job.filePath);
             if (job.pid > 0)
                 ::kill(static_cast<pid_t>(job.pid), SIGTERM);
@@ -669,7 +667,37 @@ bool RemindersModel::updateReminder(int id, const QString &timeExpr, const QStri
             break;
         }
     }
-    return addReminder(timeExpr, cleanMsg);
+    return addReminder(timeExpr, cleanMsg, preservedKind);
+}
+
+QVariantMap RemindersModel::taskReminderStatus(const QString &taskRaw) const
+{
+    QVariantMap out;
+    out.insert(QStringLiteral("active"), false);
+    const QString cleanedRaw = taskRaw.trimmed();
+    if (cleanedRaw.isEmpty())
+        return out;
+
+    static const QRegularExpression prefixRe(QStringLiteral("^(?:\\([A-Z]\\)\\s+)?(?:\\d{4}-\\d{2}-\\d{2}\\s+)?"));
+    QString stripped = cleanedRaw;
+    stripped.remove(prefixRe);
+    stripped = stripped.trimmed();
+
+    const qint64 nowEpoch = QDateTime::currentSecsSinceEpoch();
+    for (const Job &job : m_jobs) {
+        if (job.kind != QStringLiteral("task"))
+            continue;
+        if (job.message == cleanedRaw || (!stripped.isEmpty() && (job.message == stripped || stripped.startsWith(job.message)))) {
+            const qint64 targetEpoch = job.startEpoch + job.secs;
+            const qint64 remaining = qMax<qint64>(0, targetEpoch - nowEpoch);
+            out.insert(QStringLiteral("active"), true);
+            out.insert(QStringLiteral("id"), job.id);
+            out.insert(QStringLiteral("remainingText"), formatRemaining(remaining));
+            out.insert(QStringLiteral("fireAtText"), formatFireAt(targetEpoch));
+            return out;
+        }
+    }
+    return out;
 }
 
 bool RemindersModel::rerunHistory(int index)
@@ -749,6 +777,7 @@ int RemindersModel::runWorker(const QString &jobFilePath)
     f.readLine(); // skip old pid
     const QString msg = QString::fromUtf8(f.readLine()).trimmed();
     const QString rec = f.atEnd() ? QString() : QString::fromUtf8(f.readLine()).trimmed();
+    const QString kind = f.atEnd() ? QString() : QString::fromUtf8(f.readLine()).trimmed();
     f.close();
 
     qint64 startEpoch = startStr.toLongLong();
@@ -760,11 +789,8 @@ int RemindersModel::runWorker(const QString &jobFilePath)
 
     const qint64 selfPid = QCoreApplication::applicationPid();
     auto writeJob = [&]() {
-        QString payload =
-            QStringLiteral("%1\n%2\n%3\n%4\n").arg(startEpoch).arg(secs).arg(selfPid).arg(msg);
-        if (!rec.isEmpty())
-            payload += rec + QLatin1Char('\n');
-        CorePaths::writeFileAtomically(jobFilePath, payload.toUtf8());
+        CorePaths::writeFileAtomically(
+            jobFilePath, formatJobPayload(startEpoch, secs, selfPid, msg, rec, kind));
     };
     writeJob();
 
