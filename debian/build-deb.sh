@@ -2,7 +2,7 @@
 set -euo pipefail
 
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-PKG_VER="0.5.0"
+PKG_VER="0.6.0"
 ARCH=$(dpkg --print-architecture 2>/dev/null || uname -m)
 if [ "$ARCH" = "x86_64" ]; then ARCH="amd64"; fi
 

@@ -1,3 +1,9 @@
+productivity-hub (0.6.0-1) unstable; urgency=medium
+
+  * Timers fixes & UX: Pomodoro reset phase fix, wall-clock drift resistance, state/timer.status transition writes, quick chips, +1m/+5m, Clear Finished, Copy Laps, Auto-next.
+
+ -- G S Kumar <gskumar25792@gmail.com>  Fri, 18 Dec 2026 15:52:00 +0530
+
 productivity-hub (0.5.0-1) unstable; urgency=medium
 
   * Enhanced Reminders (date+time, recurring schedules, presets, edit/+10m, history/recovery, in-app alert), TimePickerPopup, and optional Task reminders.

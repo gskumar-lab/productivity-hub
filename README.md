@@ -52,7 +52,7 @@ productivity-hub
 - **Checklists:** Create reusable checklist templates (like packing or release checklists), check items off, and export any unchecked items directly to your Tasks list.
 
 ### 4. Timers (`4`)
-- **Countdowns, Stopwatch & Pomodoro:** Run multiple timers at once (`10m`, `1h30m`, `45s`, or just `15` for 15 minutes), track laps with the stopwatch, or run custom Pomodoro sessions.
+- **Countdowns, Stopwatch & Pomodoro:** Run multiple timers at once (`10m`, `1h30m`, `45s`, or one-click quick chips `1m`–`1h`), extend running timers (`+1m` / `+5m`), clear finished timers, track & copy stopwatch laps, or run custom Pomodoro sessions with an **Auto-next** cycle toggle.
 - **Saved Presets:** Save your favorite timer durations for one-click reuse.
 
 ### 5. Reminders (`5`)
