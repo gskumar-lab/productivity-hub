@@ -40,6 +40,17 @@ Item {
         return "transparent";
     }
 
+    function combineDateTime(existingExpr, fallbackDate, pickedDate, pickedTime) {
+        var cur = (existingExpr || "").trim();
+        var dateMatch = cur.match(/^(\d{4}-\d{2}-\d{2}|today|tomorrow)\b/i);
+        var timeMatch = cur.match(/(\d{1,2}:\d{2}(?:\s*[ap]m)?)/i);
+        var d = pickedDate !== undefined ? pickedDate : (dateMatch ? dateMatch[1] : (fallbackDate || ""));
+        var t = pickedTime !== undefined ? pickedTime : (timeMatch ? timeMatch[1] : "09:00");
+        if (t === "")
+            return d;
+        return d !== "" ? (d + " " + t) : t;
+    }
+
     function openQuickAdd() {
         subMode = "tasks";
         quickTaskField.forceActiveFocus();
@@ -272,11 +283,30 @@ Item {
                                         }
                                     }
                                 }
-                                Field {
-                                    id: addRemField
+                                RowLayout {
                                     Layout.fillWidth: true
-                                    placeholderText: qsTr("15m, 14:30, 2026-12-20 09:00...")
-                                    onAccepted: addRemApplyBtn.clicked()
+                                    spacing: Style.padXS()
+                                    Field {
+                                        id: addRemField
+                                        Layout.fillWidth: true
+                                        placeholderText: qsTr("15m, 14:30, 2026-12-20 09:00...")
+                                        onAccepted: addRemApplyBtn.clicked()
+                                    }
+                                    FlatButton {
+                                        id: addRemTimeBtn
+                                        text: qsTr("Due Time")
+                                        implicitHeight: Style.dp(34)
+                                        onClicked: addRemTimePicker.openWithText(addRemField.text)
+
+                                        TimePickerPopup {
+                                            id: addRemTimePicker
+                                            y: parent.height + Style.dp(4)
+                                            x: parent.width - width
+                                            onTimePicked: function(t) {
+                                                addRemField.text = root.combineDateTime(addRemField.text, root.quickDueDate, undefined, t);
+                                            }
+                                        }
+                                    }
                                 }
                                 RowLayout {
                                     Layout.fillWidth: true
@@ -708,11 +738,48 @@ Item {
                 }
             }
 
-            Field {
-                id: taskRemTimeField
+            RowLayout {
                 Layout.fillWidth: true
-                placeholderText: qsTr("When? (15m, 14:30, tomorrow 9am, 2026-12-20 09:00)")
-                onAccepted: taskRemMsgField.forceActiveFocus()
+                spacing: Style.padXS()
+                Field {
+                    id: taskRemTimeField
+                    Layout.fillWidth: true
+                    placeholderText: qsTr("When? (15m, 14:30, tomorrow 9am, 2026-12-20 09:00)")
+                    onAccepted: taskRemMsgField.forceActiveFocus()
+                }
+                FlatButton {
+                    id: taskRemDateBtn
+                    text: qsTr("Date")
+                    implicitHeight: Style.dp(38)
+                    onClicked: {
+                        var m = taskRemTimeField.text.match(/(\d{4}-\d{2}-\d{2})/);
+                        taskRemDatePicker.openWithText(m ? m[1] : root.taskRemDue);
+                    }
+
+                    DatePickerPopup {
+                        id: taskRemDatePicker
+                        y: parent.height + Style.dp(4)
+                        x: parent.width - width
+                        onDatePicked: function(iso) {
+                            taskRemTimeField.text = root.combineDateTime(taskRemTimeField.text, root.taskRemDue, iso, undefined);
+                        }
+                    }
+                }
+                FlatButton {
+                    id: taskRemTimeBtn
+                    text: qsTr("Time")
+                    implicitHeight: Style.dp(38)
+                    onClicked: taskRemTimePicker.openWithText(taskRemTimeField.text)
+
+                    TimePickerPopup {
+                        id: taskRemTimePicker
+                        y: parent.height + Style.dp(4)
+                        x: parent.width - width
+                        onTimePicked: function(t) {
+                            taskRemTimeField.text = root.combineDateTime(taskRemTimeField.text, root.taskRemDue, undefined, t);
+                        }
+                    }
+                }
             }
 
             Field {

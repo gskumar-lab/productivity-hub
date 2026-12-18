@@ -9,7 +9,8 @@ Item {
     property bool activeTab: false
     property int pendingCancelId: -1
     property int editingId: -1
-    readonly property bool modalOpen: confirmCancelReminder.visible || editPopup.visible || remDatePicker.visible
+    readonly property bool modalOpen: confirmCancelReminder.visible || editPopup.visible
+                                      || remDatePicker.visible || remTimePicker.visible
 
     function focusInput() {
         timeField.forceActiveFocus();
@@ -22,6 +23,20 @@ Item {
         var timeMatch = cur.match(/(\d{1,2}:\d{2}(?:\s*[ap]m)?)/i);
         var timePart = timeMatch ? timeMatch[1] : "09:00";
         timeField.text = iso + " " + timePart;
+        if (msgField.text.trim() === "")
+            msgField.forceActiveFocus();
+        else
+            timeField.forceActiveFocus();
+    }
+
+    function applyPickedTime(timeStr) {
+        var cur = timeField.text.trim();
+        var prefixMatch = cur.match(/^(\d{4}-\d{2}-\d{2}|today|tomorrow|daily|weekdays)\b/i);
+        if (timeStr === "") {
+            timeField.text = prefixMatch ? prefixMatch[1] : "";
+            return;
+        }
+        timeField.text = prefixMatch ? (prefixMatch[1] + " " + timeStr) : timeStr;
         if (msgField.text.trim() === "")
             msgField.forceActiveFocus();
         else
@@ -94,6 +109,22 @@ Item {
                         DatePickerPopup {
                             id: remDatePicker
                             onDatePicked: function(iso) { root.applyPickedDate(iso); }
+                        }
+                    }
+
+                    FlatButton {
+                        id: timePickBtn
+                        text: qsTr("Time")
+                        implicitHeight: Style.dp(38)
+                        onClicked: {
+                            remTimePicker.x = 0;
+                            remTimePicker.y = timePickBtn.height + Style.dp(4);
+                            remTimePicker.openWithText(timeField.text);
+                        }
+
+                        TimePickerPopup {
+                            id: remTimePicker
+                            onTimePicked: function(t) { root.applyPickedTime(t); }
                         }
                     }
 

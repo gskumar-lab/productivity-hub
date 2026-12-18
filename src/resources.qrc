@@ -10,6 +10,7 @@
         <file alias="NotesField.qml">NotesField.qml</file>
         <file alias="ThemedComboBox.qml">ThemedComboBox.qml</file>
         <file alias="DatePickerPopup.qml">DatePickerPopup.qml</file>
+        <file alias="TimePickerPopup.qml">TimePickerPopup.qml</file>
         <file alias="ConfirmDialog.qml">ConfirmDialog.qml</file>
         <file alias="HelpOverlay.qml">HelpOverlay.qml</file>
         <file alias="NotificationBanner.qml">NotificationBanner.qml</file>
