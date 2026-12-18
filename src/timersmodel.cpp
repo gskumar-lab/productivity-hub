@@ -3,9 +3,11 @@
 #include "gitsync.h"
 #include "notifier.h"
 
+#include <QClipboard>
 #include <QDateTime>
 #include <QFile>
 #include <QFileInfo>
+#include <QGuiApplication>
 #include <QRegularExpression>
 #include <QVariantMap>
 #include <climits>
@@ -374,6 +376,17 @@ void TimersModel::lapStopwatch(int id)
         return;
     m_timers[idx].laps.prepend(formatTime(m_timers.at(idx).currentSecs));
     emit timersChanged();
+}
+
+void TimersModel::copyLaps(int id)
+{
+    const int idx = findIndex(id);
+    if (idx < 0 || m_timers.at(idx).laps.isEmpty())
+        return;
+    const QString text = m_timers.at(idx).laps.join(QLatin1Char('\n'));
+    if (auto *cb = QGuiApplication::clipboard())
+        cb->setText(text);
+    emit notice(tr("Copied %1 lap(s) to clipboard.").arg(m_timers.at(idx).laps.size()));
 }
 
 void TimersModel::advancePomodoro(int id)

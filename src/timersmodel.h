@@ -47,6 +47,7 @@ public:
     Q_INVOKABLE void extendTimer(int id, int seconds);
     Q_INVOKABLE void clearFinished();
     Q_INVOKABLE void lapStopwatch(int id);
+    Q_INVOKABLE void copyLaps(int id);
     Q_INVOKABLE void advancePomodoro(int id);
 
     Q_INVOKABLE bool createPreset(const QString &name, const QString &durationExpr);

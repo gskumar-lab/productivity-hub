@@ -41,6 +41,12 @@ Item {
                         Layout.fillWidth: true
                     }
 
+                    ChoiceButton {
+                        text: qsTr("Auto-next")
+                        active: timers.autoAdvancePomodoro
+                        onClicked: timers.autoAdvancePomodoro = !timers.autoAdvancePomodoro
+                    }
+
                     AccentButton {
                         text: qsTr("Pomodoro (25/5)")
                         onClicked: timers.startPomodoro("25m", "5m")
@@ -102,6 +108,34 @@ Item {
                         onClicked: timers.startPomodoro(pomoWorkInput.text, pomoBreakInput.text)
                     }
                 }
+
+                Flow {
+                    Layout.fillWidth: true
+                    spacing: Style.padXS()
+
+                    Text {
+                        text: qsTr("Quick:")
+                        color: theme.muted
+                        font.pixelSize: Style.fs(12)
+                        height: Style.dp(26)
+                        verticalAlignment: Text.AlignVCenter
+                    }
+
+                    Repeater {
+                        model: ["1m", "5m", "10m", "15m", "30m", "1h"]
+                        delegate: Chip {
+                            text: modelData
+                            MouseArea {
+                                anchors.fill: parent
+                                cursorShape: Qt.PointingHandCursor
+                                onClicked: {
+                                    timers.startCountdown(modelData, countdownLabelInput.text);
+                                    countdownLabelInput.text = "";
+                                }
+                            }
+                        }
+                    }
+                }
             }
         }
 
@@ -125,11 +159,21 @@ Item {
                     anchors.margins: Style.padBase()
                     spacing: Style.padSM()
 
-                    Text {
-                        text: qsTr("Active Timers (%1)").arg(timers.activeTimers.length)
-                        color: theme.foreground
-                        font.pixelSize: Style.fs(15)
-                        font.bold: true
+                    RowLayout {
+                        Layout.fillWidth: true
+                        Text {
+                            text: qsTr("Active Timers (%1)").arg(timers.activeTimers.length)
+                            color: theme.foreground
+                            font.pixelSize: Style.fs(15)
+                            font.bold: true
+                            Layout.fillWidth: true
+                        }
+                        FlatButton {
+                            text: qsTr("Clear Finished")
+                            visible: timers.hasFinished
+                            implicitHeight: Style.dp(28)
+                            onClicked: timers.clearFinished()
+                        }
                     }
 
                     ListView {
@@ -223,6 +267,18 @@ Item {
                                     }
 
                                     FlatButton {
+                                        visible: modelData.kind !== "stopwatch"
+                                        text: qsTr("+1m")
+                                        onClicked: timers.extendTimer(modelData.id, 60)
+                                    }
+
+                                    FlatButton {
+                                        visible: modelData.kind !== "stopwatch"
+                                        text: qsTr("+5m")
+                                        onClicked: timers.extendTimer(modelData.id, 300)
+                                    }
+
+                                    FlatButton {
                                         visible: !modelData.finished
                                         text: modelData.kind === "stopwatch" ? qsTr("Stop") : qsTr("Skip")
                                         onClicked: timers.skipTimer(modelData.id)
@@ -242,13 +298,30 @@ Item {
                                     }
                                 }
 
-                                Text {
-                                    visible: modelData.laps && modelData.laps.length > 0
-                                    text: qsTr("Laps: %1").arg(modelData.laps.join("  ·  "))
-                                    color: theme.muted
-                                    font.pixelSize: Style.fs(12)
-                                    wrapMode: Text.WordWrap
+                                RowLayout {
                                     Layout.fillWidth: true
+                                    visible: modelData.laps && modelData.laps.length > 0
+                                    spacing: Style.padSM()
+
+                                    Text {
+                                        Layout.fillWidth: true
+                                        text: {
+                                            var laps = modelData.laps || [];
+                                            var shown = laps.slice(0, 6).join("  ·  ");
+                                            return laps.length > 6
+                                                ? qsTr("Laps (%1): %2  (+%3 more)").arg(laps.length).arg(shown).arg(laps.length - 6)
+                                                : qsTr("Laps (%1): %2").arg(laps.length).arg(shown);
+                                        }
+                                        color: theme.muted
+                                        font.pixelSize: Style.fs(12)
+                                        wrapMode: Text.WordWrap
+                                    }
+
+                                    FlatButton {
+                                        text: qsTr("Copy Laps")
+                                        implicitHeight: Style.dp(26)
+                                        onClicked: timers.copyLaps(modelData.id)
+                                    }
                                 }
                             }
                         }
